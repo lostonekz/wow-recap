@@ -1,0 +1,138 @@
+{
+"7641": [
+"Shadow Bolt",
+"School Damage (Shadow) Value: 101 (SP mod: 0.857)"
+],
+"1282383": [
+"Rain of Fire",
+"School Damage (Fire) Value: 91 (SP mod: 0.083)"
+],
+"11711": [
+"Bane of Agony",
+"Apply Aura: Periodic Damage Value: 21 every 2 seconds (SP mod: 0.133)"
+],
+"2941": [
+"Immolate",
+"Apply Aura: Periodic Damage Value: 19 every 3 seconds (SP mod: 0.13) ## #2 School Damage (Fire) Value: 56 (SP mod: 0.2)"
+],
+"7648": [
+"Corruption",
+"Apply Aura: Periodic Damage Value: 28 every 3 seconds (SP mod: 0.2)"
+],
+"17920": [
+"Searing Pain",
+"School Damage (Fire) Value: 44 (SP mod: 0.429)"
+],
+"17921": [
+"Searing Pain",
+"School Damage (Fire) Value: 62 (SP mod: 0.429)"
+],
+"7651": [
+"Drain Life",
+"Apply Aura: Periodically Leech Health Value: 34 every 1 second (SP mod: 0.1)"
+],
+"11681": [
+"Hellfire Effect",
+"School Damage (Fire) Value: 137 (SP mod: 0.022)"
+],
+"20283": [
+"Judgement of Righteousness",
+"School Damage (Holy) Value: 82 (SP mod: 0.429)"
+],
+"2495": [
+"Holy Strike",
+"#1 Normalized Weapon Damage Value: 31 (SP mod: 0.429) ## #2 Weapon Damage - % Value: 39"
+],
+"1280346": [
+"Consecration",
+"#1 School Damage (Holy) Value: 3 ## #2 School Damage (Holy) Value: 7 (SP mod: 0.042)"
+],
+"1280347": [
+"Consecration",
+"#1 School Damage (Holy) Value: 6 ## #2 School Damage (Holy) Value: 11 (SP mod: 0.042)"
+],
+"25737": [
+"Seal of Righteousness",
+"School Damage (Holy) Value: 19"
+],
+"20424": [
+"Seal of Command",
+"Weapon Damage - % Value: 70 (SP mod: 0.29)"
+],
+"20964": [
+"Judgement of Command",
+"School Damage (Holy) Value: 214 (SP mod: 0.429)"
+],
+"9633": [
+"Bladestorm",
+"Weapon Damage - No School Value: 5"
+],
+"8516": [
+"Windfury Totem",
+"Deal Weapon Damage"
+],
+"23922": [
+"Shield Slam",
+"#1 Dispel (Magic) Value: 1 ## #2 School Damage (Physical) Value: 430"
+],
+"7379": [
+"Revenge",
+"School Damage (Physical) Value: 48"
+],
+"8205": [
+"Thunder Clap",
+"#1 School Damage (Physical) Value: 55 ## #2 Apply Aura: Mod Melee Attack Speed Value: -20"
+],
+"7369": [
+"Cleave",
+"Weapon Damage - No School Value: 10"
+],
+"402927": [
+"Victory Rush",
+"School Damage (Physical) Value: 1"
+],
+"20240": [
+"Retaliation",
+"Weapon Damage - No School"
+],
+"8058": [
+"Frost Shock",
+"#2 School Damage (Frost) Value: 222 (SP mod: 0.386)"
+],
+"8037": [
+"Frostbrand Attack",
+"#2 School Damage (Frost) Value: 48 (SP mod: 0.1)"
+],
+"408426": [
+"Fire Nova",
+"School Damage (Fire) Value: 130 (SP mod: 0.143)"
+],
+"421": [
+"Chain Lightning",
+"School Damage (Nature) Value: 215 (SP mod: 0.714)"
+],
+"8045": [
+"Earth Shock",
+"#1 School Damage (Nature) Value: 67 (SP mod: 0.386)"
+],
+"959": [
+"Healing Wave",
+"Heal Value: 484 (SP mod: 0.857)"
+],
+"10299": [
+"Retribution Aura",
+""
+],
+"1260198": [
+"Touch of the Grave",
+""
+],
+"1293539": [
+"Scarlet Retribution",
+""
+],
+"9784": [
+"Iron Shield Spike",
+""
+]
+}
