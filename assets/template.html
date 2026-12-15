@@ -63,6 +63,10 @@ h4{margin:4px 0 2px;font-size:14px}.miss h4{color:var(--acc)}
 .feat{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:14px;align-items:center}.feat svg{width:100%;height:260px;display:block}.feat img{width:100%}
 .mo li{display:grid;grid-template-columns:3.6em minmax(0,1fr);gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:15px}.mo time{color:var(--mute);font-variant-numeric:tabular-nums}
 .foot{color:var(--mute);font-size:13px;border-top:1px solid var(--line)}
+.cmp{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}.cmp th{text-align:right;color:var(--mute);font-weight:600;padding:6px 8px}.cmp td{text-align:right;padding:7px 8px;border-top:1px solid var(--line)}.cmp th:first-child,.cmp td:first-child{text-align:left;padding-left:0}.cmp .up{color:#6fdc8c;font-weight:700}.cmp .dn{color:#ff9a8a;font-weight:700}
+.die{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:24px 40px}.die h3{margin-bottom:4px}.die p{font-size:15px;margin-bottom:8px}
+.tl li{display:grid;grid-template-columns:3.4em minmax(0,1fr) 70px;gap:10px;align-items:center;font-size:14px;padding:4px 0;border-top:1px solid var(--line)}.tl .s{color:var(--mute);font-variant-numeric:tabular-nums}.tl .h{color:#6fdc8c}.tl .b{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.tl .b i{display:block;height:100%;background:#e5594f}
+.tips li{padding:12px 0;border-top:1px solid var(--line)}.tips b{display:block;font-size:17px;line-height:1.3;margin-bottom:2px}
 @media(max-width:1000px){.five{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:34px}}
 @media(max-width:860px){.hero .wrap,.g2,.g3{grid-template-columns:minmax(0,1fr)}.txt{padding-bottom:0}.hero::after{background:linear-gradient(0deg,var(--bg),color-mix(in srgb,var(--bg) 35%,transparent) 30%,color-mix(in srgb,var(--bg) 86%,transparent) 62%)}.crew{--o:-15%}}
 @media(max-width:600px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.five{grid-template-columns:minmax(0,1fr)}.boss{grid-template-columns:64px minmax(0,1fr) 4.8em}.boss>img,.boss>.ph{width:64px;height:64px;grid-row:auto}.boss .num{grid-column:3;grid-row:1}.st,.drops{grid-column:1/-1}.feat{grid-template-columns:minmax(0,1fr)}.feat img{width:110px;justify-self:center;order:-1}}
@@ -75,9 +79,10 @@ h4{margin:4px 0 2px;font-size:14px}.miss h4{color:var(--acc)}
 <section class="band"><div class="wrap"><h2>__TEAMHEAD__</h2><p class="sub">__TEAMNOTE__</p><div class="five" id="five"></div></div></section>
 <section class="band alt"><div class="wrap"><h2>Side by side</h2><p class="sub">Whole run, trash included. Pet damage is the lighter part of a bar and counts for its owner. Healing includes self-healing. Damage taken is from enemies only.</p>
 <div class="g3"><div><h3>Damage done</h3><div id="dmg"></div></div><div><h3>Healing done</h3><div id="heal"></div></div><div><h3>Damage taken</h3><div id="taken"></div></div></div></div></section>
-__BOSSES__
+__COMPARE____BOSSES____DEATHS__
 <section class="band alt"><div class="wrap"><h2>Damage per minute</h2><p class="sub">Group damage in each minute after entering. Numbered marks are the boss pulls.</p><div class="key"></div><svg id="chart" role="img" aria-label="Group damage per minute, stacked by player"></svg></div></section>
 <section class="band"><div class="wrap g2"><div>__FEATURE__<h3 class="sp">What hurt the group most</h3><div id="hurt"></div></div><div><h2>Moments</h2><ul class="mo" id="mo"></ul></div></div></section>
+__BETTER__
 <footer class="band foot"><div class="wrap">__FOOT__</div></footer>
 <script>
 {
@@ -106,10 +111,10 @@ const bars=(key,pet)=>{const r=P.slice().sort((a,b)=>b[key]-a[key]),m=r[0][key]|
  return r.map(p=>{const q=pet?p.pet:0;return `<div class="bar"><span class="n">${esc(p.name)}</span><div class="t"><i style="width:${(p[key]-q)/m*100}%;background:${p.color}"></i><i style="width:${q/m*100}%;background:${p.color};opacity:.45"></i></div><span class="v">${k(p[key])}</span></div>`}).join('')};
 $('dmg').innerHTML=bars('damage',1);$('heal').innerHTML=bars('healing');$('taken').innerHTML=bars('taken');
 const key=P.map(p=>`<span style="--c:${p.color}">${esc(p.name)}</span>`).join('');
-document.querySelectorAll('.key').forEach(e=>e.innerHTML=key);
+document.querySelectorAll('.key:empty').forEach(e=>e.innerHTML=key);
 
 if($('bosses')){const sum=b=>P.reduce((s,p)=>s+(b.dmg[p.name]||0),0),bm=Math.max(...D.bosses.map(sum))||1;
- $('bosses').innerHTML=D.bosses.map((b,i)=>`<div class="boss">${pic(b.img,b.name)||'<span class="ph"></span>'}<div class="nm"><b>${i+1}. ${esc(b.name)}</b><span>${b.at.slice(0,5)}, ${b.secs}s${b.win?'':' <span class="w">wipe</span>'}</span></div><div class="st">${P.map(p=>`<i title="${esc(p.name)}: ${n(b.dmg[p.name]||0)}" style="width:${(b.dmg[p.name]||0)/bm*100}%;background:${p.color}"></i>`).join('')}</div><span class="num">${n(Math.round(sum(b)/b.secs))} dps</span><div class="drops">${b.drops.map(r=>item(r,`${r.who}${r.roll?`, ${r.type} ${r.roll}`:''}`)).join('')}</div></div>`).join('')}
+ $('bosses').innerHTML=D.bosses.map((b,i)=>`<div class="boss">${pic(b.img,b.name)||'<span class="ph"></span>'}<div class="nm"><b>${i+1}. ${esc(b.name)}</b><span>${b.at.slice(0,5)}, ${b.secs}s${b.win?'':` <span class="w">wipe${b.left?` at ${b.left}%`:''}</span>`}</span></div><div class="st">${P.map(p=>`<i title="${esc(p.name)}: ${n(b.dmg[p.name]||0)}" style="width:${(b.dmg[p.name]||0)/bm*100}%;background:${p.color}"></i>`).join('')}</div><span class="num">${n(Math.round(sum(b)/b.secs))} dps</span><div class="drops">${b.drops.map(r=>item(r,`${r.who}${r.roll?`, ${r.type} ${r.roll}`:''}`)).join('')}</div></div>`).join('')}
 
 const svg=$('chart');
 const draw=()=>{const W=svg.clientWidth,H=svg.clientHeight,L=44,B=24,T=26,m=D.per_minute,N=m.length,tot=m.map(r=>P.reduce((s,p)=>s+(r[p.name]||0),0)),top=Math.ceil(Math.max(...tot,1)/4e3)*4e3,w=(W-L-4)/N,x=i=>L+i*w,y=v=>T+(H-T-B)*(1-v/top);let s='';

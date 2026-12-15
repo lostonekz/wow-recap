@@ -4,11 +4,26 @@
   build.py serve            serve the recap folder on 127.0.0.1:8797 for 10 minutes, to look at pages
 """
 import base64, datetime as dt, html, json, pathlib, re, sys
+import review as V
 import wowlog as W
 
 H = lambda s: html.escape(str(s), quote=False)
-kk = lambda v: f'{v / 1000:.0f}k' if v >= 10000 else f'{v:,}'
+kk = lambda v: f'{v / 1e6:.2f}M' if v >= 1e6 else f'{v / 1000:.0f}k' if v >= 10000 else f'{v:,}'
 CLASS = lambda c: (c or 'Adventurer').capitalize()
+
+
+def uri(folder, n):
+    f = folder / n
+    return f"data:image/{'jpeg' if f.suffix == '.jpg' else f.suffix[1:]};base64,{base64.b64encode(f.read_bytes()).decode()}" if f.is_file() else ''
+
+
+def surnames(players, page):
+    """Pages get shared, so full character names stay off them."""
+    text = re.sub(r'base64,[A-Za-z0-9+/=]+', '', page); out = []
+    for p in players:
+        bits = p['full'].split('-')
+        if len(bits) > 1 and p['name'] == bits[0] != bits[1] and re.search(rf'\b{re.escape(bits[1])}\b', text): out.append(f"a surname is on the page ({p['name']}'s)")
+    return out
 
 
 def effect(u):
@@ -20,6 +35,55 @@ def effect(u):
                      (r'damage of a blunt weapon by (\d+)', '+{} weapon damage'), (r'critical chance on a melee weapon by (\d+)', '+{}% melee crit')):
         if m := re.search(pat, u): return out.format(*(g.capitalize() if g in ('shadow', 'fire', 'frost', 'holy', 'nature') else g for g in m.groups()))
     return u.split('.')[0]
+
+
+def compare(x):
+    """Tonight against the last time this dungeon was run, and the best so far."""
+    h = V.history(x)
+    if not h: return ''
+    now, last, d = V.numbers(x), V.numbers(h[0]), dt.datetime.fromtimestamp(h[0]['start'])
+
+    def row(label, a, b, low=False, unit=''):
+        diff = round(a - b); good = diff < 0 if low else diff > 0
+        return f'<tr><td>{H(label)}</td><td>{b:,}{unit}</td><td>{a:,}{unit}</td><td class="{"" if not diff else "up" if good else "dn"}">{f"{diff:+,}{unit}" if diff else "same"}</td></tr>'
+    body = row('Time inside', now['minutes'], last['minutes'], True, ' min') + row('Group DPS', now['dps'], last['dps']) + row('Deaths', now['deaths'], last['deaths'], True) + row('Wipes', now['wipes'], last['wipes'], True) + row('Interrupts', now['kicks'], last['kicks'])
+    old = {p['full']: p for p in h[0]['players']}; who = ''
+    for p in x['players']:
+        q = old.get(p['full'])
+        if not q: continue
+        key = 'healing' if p['role'] == 'healer' else 'damage'
+        who += row(f"{p['name']}, {'healing' if key == 'healing' else 'damage'} per second", round(p[key] / x['fight_secs']), round(q[key] / h[0]['fight_secs']))
+    best = min(h + [x], key=lambda y: y['minutes']); note = 'Tonight is the fastest so far.' if best is x else f"The fastest is still {best['minutes']} min, on {best['date']}."
+    head = f'<tr><th></th><th>{d.day} {d:%b}</th><th>This run</th><th>Change</th></tr>'
+    return (f'<section class="band"><div class="wrap"><h2>Against last time</h2><p class="sub">Run number {len(h) + 1} of this dungeon on record. {note} Per-second numbers count fighting time only.</p>'
+            f'<div class="g2"><table class="cmp">{head}{body}</table><table class="cmp">{head}{who}</table></div></div></section>')
+
+
+def deaths(x):
+    if not x['deaths']: return ''
+    order = sorted(x['deaths'], key=lambda d: (not (d['wipe'] and d['first']), d['at']))[:4]; out = ''
+    for d in sorted(order, key=lambda d: d['at']):
+        name = {p['name']: p for p in x['players']}[d['who']]; ev = [(h['s'], 0, h) for h in d['hits']] + [(h['s'], 1, h) for h in d['heals']]
+        rows = ''.join(f'<li><span class="s">-{s:.1f}s</span><span{" class=h" if heal else ""}>' + (f"{H(h['from'])} heals {h['amt']:,}, {H(h['spell'])}" if heal else f"{H(h['from'])}, {H(h['spell'])} {h['amt']:,}")
+                       + '</span>' + (f'<span class="b"><i style="width:{h["hp"]}%"></i></span>' if not heal and h['hp'] is not None else '<span></span>') + '</li>' for s, heal, h in sorted(ev, key=lambda e: -e[0]))
+        say = f"Took {d['taken']:,} and was healed for {d['healed']:,} in the last 10 seconds."
+        if d['ready']: say += ' ' + ' and '.join(d['ready']) + (' were' if len(d['ready']) > 1 else ' was') + ' off cooldown.'
+        if not d['potion']: say += ' No healing potion or Healthstone in the two minutes before.'
+        where = f" on {d['boss']}" if d['boss'] and d['boss'] != d['killer'] else ''; by = f", killed by {d['killer']}" if d['killer'] else ''
+        out += f'<div><h3 style="color:{name["color"]}">{d["at"][:5]} {H(d["who"])}{H(by)}{H(where)}{", first to fall in the wipe" if d["wipe"] and d["first"] else ""}</h3><p>{H(say)}</p><ul class="tl">{rows}</ul></div>'
+    more = len(x['deaths']) - len(order)
+    return f'<section class="band alt"><div class="wrap"><h2>How we died</h2><p class="sub">The last 10 seconds before each death. Bars show health after the hit.{f" {more} more not shown." if more else ""}</p><div class="die">{out}</div></div></section>'
+
+
+def better(x, tips):
+    r = x['review']; top = [c for c in r['casts'] if c[1]][:7]; most = max([c[2] + c[3] for c in top] or [1])
+    if not tips and not top: return ''
+    bars = ''.join(f'<div class="bar" style="--n:8.5em"><span class="n">{H(s)}</span><div class="t"><i style="width:{100 * stop / most}%;background:#6fdc8c"></i><i style="width:{100 * land / most}%;background:#e5594f"></i></div><span class="v">{land}</span></div>' for s, start, stop, land, dmg in top)
+    t = ''.join(f'<li><b>{H(a)}</b><span>{H(b)}</span></li>' for a, b in tips); n = sum(c[3] for c in top)
+    total = x['end'] - x['start']; long = r['breaks'][0] if r['breaks'] else None
+    pace = f"The group fought for {round(x['fight_secs'] / 60)} of the {x['minutes']} minutes, over {r['pulls']} pulls." + (f" The longest break was {long['secs'] // 60}:{long['secs'] % 60:02d}, at {long['at'][:5]}{' after ' + long['after'] if long['after'] else ''}." if long else '')
+    right = (f'<h3>Casts we could have stopped</h3><div class="key"><span style="--c:#6fdc8c">Interrupted</span><span style="--c:#e5594f">Went off, {n} in all</span></div>{bars}' if top else '') + f'<h3 class="sp">Pace</h3><p>{H(pace)}</p>'
+    return f'<section class="band alt"><div class="wrap"><h2>Next time</h2><p class="sub">Only spells the group interrupted at least once are counted, so each of these can be stopped.</p><div class="g2"><ul class="tips">{t}</ul><div>{right}</div></div></div></section>'
 
 
 def build(folder):
@@ -83,10 +147,7 @@ def build(folder):
     data = {'players': [{k: v for k, v in p.items() if k not in ('full', 'casts', 'class', 'entered', 'level', 'ilvl')} for p in P], 'bosses': [{k: v for k, v in b.items() if k != 'mobs'} for b in x['bosses']],
             'crew': crew, 'figs': [[str(a) for a in f[:2]] + f[2:] for f in figs], 'loot': x['has_chat_log'], 'per_minute': x['per_minute'], 'start': x['start'], 'hurt': x['hurt'],
             'interrupts': x['interrupts'], 'trace': x.get('trace'), 'feature': kind, 'moments': sorted(s.get('moments', []), key=lambda m: (m[0] < x['from'], m[0]))}
-    def uri(n):
-        f = folder / n
-        return f"data:image/{'jpeg' if f.suffix == '.jpg' else f.suffix[1:]};base64,{base64.b64encode(f.read_bytes()).decode()}" if f.exists() else ''
-    data['img'] = {n: uri(n) for n in sorted(set(re.findall(r'img/[\w.\-]+\.\w+', json.dumps(data))))}  # each picture once, so the page is a single file
+    data['img'] = {n: uri(folder, n) for n in sorted(set(re.findall(r'img/[\w.\-]+\.\w+', json.dumps(data))))}  # each picture once, so the page is a single file
     pal = {'bg': '#101418', 'bg2': '#181e24', 'ink': '#eef1f2', 'acc': '#ffb454', **s.get('palette', {})}
     count = {1: 'Solo', 2: 'The two', 3: 'The three', 4: 'The four', 5: 'The five'}.get(len(P), 'The group')
     title = s.get('title') or f"{x['dungeon']}, {d.day} {d:%b}"
@@ -94,15 +155,15 @@ def build(folder):
     rep = {'TITLE': H(title), 'SEARCH': html.escape(search), 'VARS': ';'.join(f'--{k}:{v}' for k, v in pal.items() if re.fullmatch(r'#[0-9a-fA-F]{6}', v) and k in ('bg', 'bg2', 'ink', 'acc')), 'COLS': str(min(5, len(P))),
            'BG': f'<img src="@@{im["background"]}@@" alt="">' if im.get('background') else '', 'NAME': H(x['dungeon']), 'WHEN': when, 'FIND': H(s.get('find', '')), 'TEAMHEAD': count, 'TEAMNOTE': note,
            'BOSSES': '<section class="band"><div class="wrap"><h2>Bosses' + (' and who got the drops' if x['has_chat_log'] else '') + '</h2><p class="sub">Pull time, fight length, and each player\'s share of the damage.</p><div class="key"></div><div id="bosses"></div></div></section>' if x['bosses'] else '',
-           'FEATURE': feature, 'FOOT': foot, 'DATA': json.dumps(data, ensure_ascii=False).replace('<', '\\u003c')}
+           'COMPARE': compare(x), 'DEATHS': deaths(x), 'BETTER': better(x, s.get('tips', [])), 'FEATURE': feature, 'FOOT': foot, 'DATA': json.dumps(data, ensure_ascii=False).replace('<', '\\u003c')}
     page = re.sub(r'__([A-Z]+)__', lambda m: rep.get(m[1], m[0]), (W.SKILL / 'assets/template.html').read_text(encoding='utf-8'))
-    page = re.sub(r'@@(img/[\w.\-]+)@@', lambda m: uri(m[1]), page)
+    page = re.sub(r'@@(img/[\w.\-]+)@@', lambda m: uri(folder, m[1]), page)
     # checks
     if not s.get('find'): err.append('story.json has no "find" (the one-sentence result)')
     who = {p['name'] for p in P}
-    for p in P:
-        sur = p['full'].split('-')[1] if '-' in p['full'] else ''
-        if sur and sur != p['name'] and p['name'] == p['full'].split('-')[0] and re.search(rf'\b{re.escape(sur)}\b', page): err.append(f"a surname is on the page ({p['name']}'s)")
+    if len(s.get('tips', [])) > 3: err.append('keep "tips" to three')
+    if not s.get('tips'): err.append('story.json has no "tips": two or three ["What to do", "why, with the number"]')
+    err += surnames(P, page)
     for n in set(s.get('lines', {})) - who: err.append(f'story.json has a line for {n}, who was not in the group')
     for t, _ in s.get('moments', []):
         if not re.fullmatch(r'\d\d:\d\d', t): err.append(f'moment time {t!r} should be HH:MM')

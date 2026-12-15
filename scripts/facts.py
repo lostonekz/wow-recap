@@ -7,6 +7,7 @@
 """
 import argparse, collections as C, json, math, sys
 import dps as E
+import review as V
 import wowlog as W
 
 ORDER = {'tank': 0, 'damage': 1, 'healer': 2}
@@ -95,7 +96,13 @@ def consumables(rows, run, gname, players, model):
     for p in players:
         mine, lvl = seen[p['name']], p['entered'] or p['safe_level'] or p['level'] or 1  # never ask for an item the level came too late for
         p['used'] = [{'id': i, 'name': by_id[i]['name'], 'icon': by_id[i]['icon'], 'at': W.hms(max(t, run['start']))} for i, t in sorted(mine.items(), key=lambda a: a[1])]
-        p['missing'] = []
+        p['missing'], p['next'] = [], []
+        for line in WANT.get((p['role'], None)) or WANT.get((p['role'], p['class'])) or []:  # for the next run, at the level reached now
+            ids = [i for i in LINES[line] if by_id[i]['level'] <= (p['level'] or lvl)]
+            if ids:
+                z = by_id[ids[-1]]; e = {'id': z['id'], 'name': z['name'], 'icon': z['icon'], 'use': z['use'], 'minutes': z['minutes'], 'had': z['id'] in mine}
+                if z['id'] == 12404: e.update(name='Dense Sharpening Stone or Weightstone', also=12643)
+                E.estimate(model, p, e, None, 0, run['end'] - run['start']); p['next'].append(e)
         for line in WANT.get((p['role'], None)) or WANT.get((p['role'], p['class'])) or []:
             ids = LINES[line]; usable = [i for i in ids if by_id[i]['level'] <= lvl]
             if not usable: continue
@@ -131,7 +138,7 @@ def make(run, idx):
     n = {p: C.Counter() for p in G}
     big, low, ilvl, maxhp, casts = {}, {}, {}, {}, {p: C.Counter() for p in G}
     minute = C.defaultdict(C.Counter); hurt = C.Counter(); worst = None; kills = 0; evades = {}
-    deaths, pet_deaths, recent, kicks, bosses, cur, enemy = [], [], C.defaultdict(list), C.defaultdict(C.Counter), [], None, {}
+    pet_deaths, recent, kicks, bosses, cur, enemy = [], C.defaultdict(list), C.defaultdict(C.Counter), [], None, {}
     for t, ev, f in R:
         if ev == 'ENCOUNTER_START':
             cur = {'name': f[2], 'start': t, 'at': W.hms(t), 'dmg': C.Counter(), 'mobs': C.Counter()}; continue
@@ -141,7 +148,6 @@ def make(run, idx):
         s, d = who(f[1]), gname.get(f[5])
         if ev == 'UNIT_DIED':
             if f[5].startswith('Creature-') and f[5] not in summoned: kills += 1
-            elif d: deaths.append({'at': W.hms(t), 'who': d, 'hits': [h[1:] for h in recent[d] if t - h[0] < 6][-4:]})
             elif f[5].startswith('Pet-') and f[5] in owner and not (pet_deaths and pet_deaths[-1].get('sacrificed') and pet_deaths[-1]['pet'] == f[6] and pet_deaths[-1]['at'] >= W.hms(t - 2)): pet_deaths.append({'at': W.hms(t), 'pet': f[6], 'owner': owner[f[5]]})
             continue
         if ev == 'SPELL_INSTAKILL' and f[5] in owner: pet_deaths.append({'at': W.hms(t), 'pet': f[6], 'owner': owner[f[5]], 'sacrificed': f[10]})
@@ -217,6 +223,8 @@ def make(run, idx):
         main = next((m for m in mobs if m['name'] == x['name']), mobs[0] if mobs else {})
         out.append({'name': x['name'], 'at': x['at'], 'start': x['start'], 'end': x['end'], 'secs': x['secs'], 'win': x['win'], 'dmg': dict(x['dmg']),
                     'npc': main.get('npc'), 'mobs': mobs})
+    rv = V.review(R, gname, who, summoned, bosses, suffix)
+    for z, b0 in zip(out, bosses): z['left'] = b0['left']
     # loot rolls
     loot, rolls = W.chat_loot(a, b + 180), []
     if loot is not None:
@@ -238,7 +246,7 @@ def make(run, idx):
     mins = math.ceil((b - a) / 60)
     fact = {'dungeon': run['name'], 'instance': run['id'], 'date': W.day(a), 'start': a, 'end': b, 'from': W.hms(a)[:5], 'to': W.hms(b)[:5],
             'minutes': round((b - a) / 60), 'fight_secs': round(model.fight), 'look_up': sorted(look), 'avg_level': round(nv['avg']) if nv and nv.get('avg') else None, 'log': run['log'], 'logger': me,
-            'players': players, 'bosses': out, 'deaths': deaths, 'pet_deaths': pet_deaths, 'kills': kills, 'worst_hit': worst,
+            'players': players, 'bosses': out, 'deaths': rv['deaths'], 'review': {k: v for k, v in rv.items() if k != 'deaths'}, 'pet_deaths': pet_deaths, 'kills': kills, 'worst_hit': worst,
             'hurt': hurt.most_common(6), 'interrupts': [[k, dict(v)] for k, v in sorted(kicks.items(), key=lambda a: -sum(a[1].values()))],
             'per_minute': [dict(minute[i]) for i in range(mins)], 'rolls': rolls, 'has_chat_log': loot is not None, 'has_nova': bool(nv),
             'evades': evades, 'dangerous': [{'name': k[0], 'npc': k[1], 'dmg': v[0], 'from': W.hms(v[1]), 'to': W.hms(v[2])}
@@ -267,7 +275,13 @@ def show(folder, x):
         P('  used', [(u['name'], u['at']) for u in p['used']])
         P('  missing', [m['name'] + (f" (had {m['instead_of']})" if m.get('instead_of') else '') + (f" (ran out {m['ran_out']})" if m.get('ran_out') else '') + f": {m['dps']} {m['kind']}, {m['lost']:,} total" for m in p['missing']])
     P('\nBOSSES'); [P(' ', z['at'], z['name'], f"{z['secs']}s", 'killed' if z['win'] else 'WIPE', 'npc', z['npc'], z['dmg']) for z in x['bosses']]
-    P('DEATHS', x['deaths']); P('PETS LOST', x['pet_deaths']); P('WORST HIT', x['worst_hit']); P('HURT MOST', x['hurt'])
+    P('DEATHS'); [P(' ', d) for d in x['deaths']]
+    r = x['review']; P(f"PACE {r['pulls']} pulls, {r['rest_secs']} s between them, longest breaks", r['breaks'])
+    P('CASTS [spell, started, stopped, landed, damage]', r['casts']); P('CLOSE CALLS', r['close'])
+    h = V.history(x)
+    if h: P('EARLIER RUNS HERE', [(y['date'], V.numbers(y)) for y in h[:5]], 'NOW', V.numbers(x))
+    for p in x['players']: P('NEXT', p['name'], [(m['name'], m['dps'] if m['kind'] in ('dps', 'hps') else m['kind'], 'used' if m['had'] else '') for m in p['next']])
+    P('PETS LOST', x['pet_deaths']); P('WORST HIT', x['worst_hit']); P('HURT MOST', x['hurt'])
     P('INTERRUPTS', x['interrupts']); P('EVADED', {k: [v[0], v[-1], len(v)] for k, v in x['evades'].items()})
     P('DANGEROUS ENEMIES'); [P(' ', d) for d in x['dangerous']]
     P('ROLLS'); [P(' ', r['at'], r['item'], r['id'], '->', r['who'], r['type'], r['roll'], 'beat', r['others'], '|', r['boss']) for r in x['rolls']]

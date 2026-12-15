@@ -57,11 +57,59 @@ v = m.lost('Aba', 'WARLOCK', 'Increases spell damage by up to 20 for 1 hour.'); 
 check(f'+20 spell damage on {n} Shadow Bolts = hits x 0.857 x 20', abs(v - n * .857 * 20) < .01)
 check('a school elixir does nothing for another school', m.lost('Aba', 'WARLOCK', 'Increases spell Holy damage by up to 40 for 1 hour.') == 0)
 check('upgrading counts only the difference', abs(m.lost('Aba', 'WARLOCK', 'spell damage by up to 20', 'spell damage by up to 15') - n * .857 * 5) < .01)
-S = {'find': 'A <b>test</b>.', 'lines': {'Aba': 'x', 'Bob': 'y', 'Cy': 'z'}, 'moments': [['00:05', 'zzlater'], ['23:55', 'zzearly']]}
+S = {'find': 'A <b>test</b>.', 'lines': {'Aba': 'x', 'Bob': 'y', 'Cy': 'z'}, 'tips': [['a', 'b']], 'moments': [['00:05', 'zzlater'], ['23:55', 'zzearly']]}
 (D[0] / 'story.json').write_text(json.dumps(S)); r = run('build.py', str(D[0])); page = (D[0] / 'index.html').read_text(encoding='utf-8')
 check('a page builds with no pictures at all', r.returncode == 0 and 'FIX' not in r.stdout); r.returncode and print(r.stdout[:800], r.stderr)
 check('names from the log are escaped', 'Test <Keep>' not in page and '<b>test' not in page)
 check('moments past midnight come last', page.index('zzearly') < page.index('zzlater'))
 S['lines'] = {'Aba': 'Secretname did it', 'Bob': 'y'}; (D[0] / 'story.json').write_text(json.dumps(S)); r = run('build.py', str(D[0]))
 check('a surname and a missing player are refused', r.returncode == 1 and 'surname' in r.stdout and 'no line for Cy' in r.stdout)
+
+# ---- deaths, breaks, casts that got through
+d = a['deaths'][0]; check('the death has its last hits, and the wipe shows the boss health left', d['wipe'] and d['first'] and d['boss'] == 'Bad Boss' and a['bosses'][0]['left'] == 90 and a['bosses'][1]['left'] == 0)
+review = importlib.import_module('review'); X = []
+def ev(s, x): t = t0 + dt.timedelta(seconds=s); X.append(wowlog.parse(f'{t.month}/{t.day}/{t.year} {t:%H:%M:%S}.0000  {x}'))
+foe = mob(9); pl = who('Aba'); info = lambda hp: adv(G['Aba'][0], hp, 1000, 35)
+ev(0, f'SPELL_CAST_SUCCESS,{pl},0000000000000000,nil,0x80000000,0x80000000,6789,"Death Coil",0x20,{info(900)}')
+ev(200, f'SPELL_CAST_START,{foe},0000000000000000,nil,0x80000000,0x80000000,9,"Fireball",0x4'); ev(202, f'SPELL_CAST_SUCCESS,{foe},0000000000000000,nil,0x80000000,0x80000000,9,"Fireball",0x4')
+ev(202, f'SPELL_DAMAGE,{foe},{pl},9,"Fireball",0x4,{info(100)},800,800,-1,4,0,0,0,nil,nil,nil,ST'); ev(203, f'SPELL_HEAL,{who("Cy")},{pl},959,"Healing Wave",0x8,{info(300)},200,200,0,0,nil')
+ev(204, f'SPELL_CAST_START,{foe},0000000000000000,nil,0x80000000,0x80000000,9,"Fireball",0x4'); ev(205, f'SPELL_INTERRUPT,{who("Bob")},{foe},72,"Shield Bash",0x1,9,"Fireball",4')
+ev(206, f'SPELL_DAMAGE,{foe},{pl},9,"Fireball",0x4,{info(0)},400,400,100,4,0,0,0,nil,nil,nil,ST'); ev(206, f'UNIT_DIED,0000000000000000,nil,0x80000000,0x80000000,{pl},0')
+review.cooldown = lambda sid: 120; names = {v[0]: k for k, v in G.items()}
+v = review.review([(q[0], q[1][0], q[1]) for q in X], names, names.get, set(), [], facts.suffix); d = v['deaths'][0]
+check('last 10 seconds: damage, healing, killer, cooldown ready', (d['taken'], d['healed'], d['killer'], d['ready'], d['potion']) == (1200, 200, 'Bad Boss', ['Death Coil'], False))
+check('casts: two started, one stopped, one landed', v['casts'] == [['Fireball', 2, 1, 1, 1200]]); check('the close call is logged', v['close'] and v['close'][0]['pct'] == 10)
+
+# ---- every class
+for cls, (tell, want, item, use) in {'ROGUE': ('Sinister Strike', 'damage', 'agi', 'Increases Agility by 25 for 1 hour.'), 'HUNTER': ('Arcane Shot', 'damage', 'agi', 'Increases Agility by 25 for 1 hour.'), 'DRUID': ('Moonfire', 'damage', 'agi', 'Increases Agility by 25 for 1 hour.'),
+                                     'MAGE': ('Frostbolt', 'damage', 'sp', 'Increases spell damage by up to 20 for 1 hour.'), 'PRIEST': ('Mind Blast', 'damage', 'sp', 'Increases spell damage by up to 20 for 1 hour.')}.items():
+    want_lines = facts.WANT[('damage', cls)]; ids = {x['id'] for x in json.load(open(HERE.parent / 'assets/consumables.json', encoding='utf-8'))['items']}
+    Z = [(t0.timestamp() + i * 2, 'SWING_DAMAGE', wowlog.parse(f'1/1/2027 01:00:00.0000  SWING_DAMAGE,{who("Aba")},{mob(9)},{adv(G["Aba"][0], 9, 10, 30)},100,100,-1,1,0,0,0,nil,nil,nil')[1]) for i in range(30)]
+    Z += [(t0.timestamp() + i * 2, 'RANGE_DAMAGE', wowlog.parse(f'1/1/2027 01:00:00.0000  RANGE_DAMAGE,{who("Aba")},{mob(9)},75,"Auto Shot",0x1,{adv("Creature-0-1-500-9-77-0000000001", 9, 10, 30)},100,100,-1,1,0,0,0,nil,nil,nil,ST')[1]) for i in range(30)]
+    Z += [(t0.timestamp() + i * 2, 'SPELL_DAMAGE', wowlog.parse(f'1/1/2027 01:00:00.0000  SPELL_DAMAGE,{who("Aba")},{mob(9)},7641,"Shadow Bolt",0x20,{adv("Creature-0-1-500-9-77-0000000001", 9, 10, 30)},100,100,-1,32,0,0,0,nil,nil,nil,ST')[1]) for i in range(30)]
+    got = dps.Model(Z, gn, set(), facts.suffix).lost('Aba', cls, use); r = dps.AP.get(cls, (0, 0, 0))
+    hand = 30 * 20 * .857 if item == 'sp' else 30 * 25 * r[1] / 14 * 2.0 + 30 * 25 * r[2] / 14 * 2.8
+    check(f'{cls.lower()}: has a consumable list, a color, and the estimate matches a hand calculation ({hand:.0f})', set(i for l in want_lines for i in facts.LINES[l]) <= ids and cls in facts.COLORS and abs(got - hand) < 1)
+
+# ---- last time, the night page, prices, the picture
+S['lines'] = {'Aba': 'x', 'Bob': 'y', 'Cy': 'z'}; S['tips'] = [['Do <this>', 'because']]
+for q in D: (q / 'story.json').write_text(json.dumps(S)); r = run('build.py', str(q))
+pages = [(q / 'index.html').read_text(encoding='utf-8') for q in D]
+check('the second run is compared with the first, the first with nothing', 'Against last time' in pages[1] and 'Against last time' not in pages[0] and 'Run number 2' in pages[1])
+check('deaths and tips are on the page', 'How we died' in pages[0] and 'How we died' not in pages[1] and 'Do &lt;this&gt;' in pages[0] and 'wipe${' in pages[0])
+r = run('night.py', '2026-12-31'); check('the night joins both sides of midnight', r.returncode == 0 and 'AWARD MATERIAL' in r.stdout and 'Aba 6,100' in r.stdout); r.returncode and print(r.stderr)
+(OUT / '2026-12-31-night/night.json').write_text(json.dumps({'find': 'f', 'awards': {n: ['a', 'b'] for n in G}})); r = run('night.py', '2026-12-31'); check('the night page builds with no prices or pictures', r.returncode == 0 and 'FIX' not in r.stdout); r.returncode and print(r.stdout[-500:], r.stderr)
+prices = importlib.import_module('prices'); item = b'\x41' + b'a'  # {"9155": {"m": 7300, "h": {"2535": 7300}}} the way the game saves it
+blob = b'\xa1\x449155' + b'\xa2\x41m\x19\x1c\x84\x41h\xa1\x442535\x19\x1c\x84'
+(GAME / 'WTF/Account/X/SavedVariables/Auctionator.lua').write_bytes(b'AUCTIONATOR_PRICE_DATABASE = {\r\n["Realm"] = {\r\n"' + blob + b'",\r\n},\r\n}\r\nAUCTIONATOR_X = 1\r\n')
+wowlog.GAME = GAME; check('auction prices are read', prices.load() == {9155: {'copper': 7300, 'day': '2026-12-10'}})
+L.clear(); at(0, 'ZONE_CHANGE,1,"Outside",0')
+for i in range(40):
+    if i == 20: at(100 + i * 3 - 1, f'SPELL_AURA_APPLIED,{who("Aba")},{who("Aba")},11390,"Arcane Elixir",0x1,BUFF')
+    hit(100 + i * 3, 'Aba', 5, (117 if i >= 20 else 100) + i % 3)
+(GAME / 'Logs/WoWCombatLog-2.txt').write_text('\n'.join(L), encoding='utf-8'); os.utime(GAME / 'Logs/WoWCombatLog-1.txt', (1, 1))
+r = run('dps.py', 'check', 'Aba', 'Arcane Elixir'); check('the checker measures +17 for +20 spell damage on Shadow Bolt and agrees', 'expected +17.1 agrees' in r.stdout); 'agrees' in r.stdout or print(r.stdout, r.stderr)
+try:
+    import PIL; r = run('card.py', str(D[0])); check('the Discord picture works with no pictures to use', r.returncode == 0 and (D[0] / 'card.png').exists()); r.returncode and print(r.stderr)
+except ImportError: print('skip the picture: no Pillow here')
 print('\nall good' if not bad else f'\n{bad} failed'); print(T); sys.exit(bool(bad))

@@ -66,7 +66,7 @@ def main(folder):
         items = dict(ex.map(lambda i: tip('item', i), sorted({r['id'] for r in x['rolls'] if r['id']})))
     for i, t in items.items(): out['items'][i] = {'quality': t['quality'], 'img': icon(t['icon'])}
     for p in x['players']:
-        for c in p['used'] + p['missing']: icon(c['icon'])
+        for c in p['used'] + p['missing'] + p.get('next', []): icon(c['icon'])
         if p['class']: icon(f"classicon_{p['class'].lower()}")
         region = 'eu' if '-EU' in p['full'].upper() else 'us'
         page = fetch(ARMORY.format(region, urllib.parse.quote(p['full'].lower())))
