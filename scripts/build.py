@@ -53,8 +53,9 @@ def compare(x):
         if not q: continue
         key = 'healing' if p['role'] == 'healer' else 'damage'
         who += row(f"{p['name']}, {'healing' if key == 'healing' else 'damage'} per second", round(p[key] / x['fight_secs']), round(q[key] / h[0]['fight_secs']))
-    best = min(h + [x], key=lambda y: y['minutes']); note = 'Tonight is the fastest so far.' if best is x else f"The fastest is still {best['minutes']} min, on {best['date']}."
-    head = f'<tr><th></th><th>{d.day} {d:%b}</th><th>This run</th><th>Change</th></tr>'
+    best = min(h + [x], key=lambda y: y['minutes']); same = dt.datetime.fromtimestamp(x['start']).date() == d.date()
+    note = 'This is the fastest so far.' if best is x else f"It matches the fastest so far, {best['minutes']} min." if best['minutes'] == x['minutes'] else f"The fastest is still {best['minutes']} min, on {best['date']}."
+    head = f'<tr><th></th><th>{f'{d:%H:%M} run' if same else f'{d.day} {d:%b}'}</th><th>This run</th><th>Change</th></tr>'
     return (f'<section class="band"><div class="wrap"><h2>Against last time</h2><p class="sub">Run number {len(h) + 1} of this dungeon on record. {note} Per-second numbers count fighting time only.</p>'
             f'<div class="g2"><table class="cmp">{head}{body}</table><table class="cmp">{head}{who}</table></div></div></section>')
 
@@ -150,7 +151,7 @@ def build(folder):
     data['img'] = {n: uri(folder, n) for n in sorted(set(re.findall(r'img/[\w.\-]+\.\w+', json.dumps(data))))}  # each picture once, so the page is a single file
     pal = {'bg': '#101418', 'bg2': '#181e24', 'ink': '#eef1f2', 'acc': '#ffb454', **s.get('palette', {})}
     count = {1: 'Solo', 2: 'The two', 3: 'The three', 4: 'The four', 5: 'The five'}.get(len(P), 'The group')
-    title = s.get('title') or f"{x['dungeon']}, {d.day} {d:%b}"
+    k, n = V.twin(x); title = s.get('title') or f"{x['dungeon']}, {d.day} {d:%b}" + (f', run {k}' if n > 1 else '')
     search = f"A one-page team recap of a {x['dungeon']} dungeon run in WoW Forever. The group stands in the dungeon at the top, then a card per player with level, highlights, top abilities, loot won and missing consumables, followed by group damage and healing, each boss with a picture and its drops, damage per minute and key moments. A dark page like an illustrated raid log."
     rep = {'TITLE': H(title), 'SEARCH': html.escape(search), 'VARS': ';'.join(f'--{k}:{v}' for k, v in pal.items() if re.fullmatch(r'#[0-9a-fA-F]{6}', v) and k in ('bg', 'bg2', 'ink', 'acc')), 'COLS': str(min(5, len(P))),
            'BG': f'<img src="@@{im["background"]}@@" alt="">' if im.get('background') else '', 'NAME': H(x['dungeon']), 'WHEN': when, 'FIND': H(s.get('find', '')), 'TEAMHEAD': count, 'TEAMNOTE': note,

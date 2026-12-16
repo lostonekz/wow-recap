@@ -88,6 +88,17 @@ def history(x):
     return sorted(out, key=lambda y: -y['start'])
 
 
+def twin(x):
+    """(which, how many) when the same dungeon was run more than once that date, so the pages can be told apart."""
+    s = []
+    for p in W.OUT.glob('*/facts.json'):
+        try: y = json.loads(p.read_text(encoding='utf-8'))
+        except ValueError: continue
+        if y.get('instance') == x['instance'] and y.get('date') == x['date']: s.append(y['start'])
+    s = sorted(set(s) | {x['start']})
+    return s.index(x['start']) + 1, len(s)
+
+
 def numbers(x):
     n = lambda k: sum(p[k] for p in x['players'])
     return {'minutes': x['minutes'], 'dps': round(n('damage') / x['fight_secs']), 'deaths': len(x['deaths']), 'wipes': sum(not b['win'] for b in x['bosses']), 'kicks': n('kicks'), 'cleanses': n('cleanses')}

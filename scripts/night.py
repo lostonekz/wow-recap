@@ -3,9 +3,10 @@
   night.py <night folder or date> [run folder ...]   writes ~/wow-recaps/<date>-night/index.html and prints material
                                                      for night.json; without run folders, takes every run of that date's night
 """
-import datetime as dt, html, json, math, pathlib, re, sys
+import collections as C, datetime as dt, html, json, math, pathlib, re, sys
 import build as B
 import prices as P
+import review as V
 import wowlog as W
 
 H = B.H
@@ -85,16 +86,16 @@ def main(a, folders):
     cards = ''
     for i, (x, im, t) in enumerate(zip(xs, ims, st)):
         art = x['folder'] / 'artifact.json'; url = json.loads(art.read_text())['url'] if art.exists() else None
-        k = len({b['name'] for b in x['bosses'] if b['win']}); body = f'{pic(i, im.get("background"))}<div><h3>{H(x["dungeon"])}</h3><p>{H(t.get("find", ""))}</p><span>{x["from"]} to {x["to"]}, {x["minutes"]} min, {k} bosses, {len(x["deaths"])} deaths</span>' + (f'<em>Open the full recap</em>' if url else '') + '</div>'
+        k = len({b['name'] for b in x['bosses'] if b['win']}); body = f'{pic(i, im.get("background"))}<div><h3>{H(x["dungeon"])}{(lambda z: f", run {z[0]}" if z[1] > 1 else "")(V.twin(x))}</h3><p>{H(t.get("find", ""))}</p><span>{x["from"]} to {x["to"]}, {x["minutes"]} min, {k} bosses, {len(x["deaths"])} deaths</span>' + (f'<em>Open the full recap</em>' if url else '') + '</div>'
         cards += f'<a class="run" href="{html.escape(url)}" target="_blank" rel="noopener">{body}</a>' if url else f'<div class="run">{body}</div>'
     aw = s.get('awards', {}); five = ''
     for p in ps:
         if p['name'] not in aw: err.append(f"night.json has no award for {p['name']}"); continue
         av = f'<img src="{B.uri(*face[p["full"]])}" alt="">' if p['full'] in face else '<span></span>'
         five += f'<article style="--c:{p["color"]}"><div class="who">{av}<div><h3>{H(p["name"])}</h3><div class="role"><b>{H(aw[p["name"]][0])}</b></div></div></div><p>{H(aw[p["name"]][1])}</p></article>'
-    big = {k: max(p[k] for p in ps) for k in ('damage', 'healing', 'taken', 'kb', 'kicks', 'cleanses', 'won')}
+    big = {k: max(p[k] for p in ps) for k in ('damage', 'healing', 'taken', 'kb', 'kicks', 'cleanses') + (('won',) if any(x['has_chat_log'] for x in xs) else ())}
     fast = max(ps, key=lambda p: p['damage'] / p['secs'])
-    tab = '<tr><th>Whole night</th><th>DPS</th><th>Damage</th><th>Healing</th><th>Taken</th><th>Killing blows</th><th>Interrupts</th><th>Cleanses</th><th>Rolls won</th></tr>' + ''.join(
+    tab = '<tr><th>Whole night</th><th>DPS</th><th>Damage</th><th>Healing</th><th>Taken</th><th>Killing blows</th><th>Interrupts</th><th>Cleanses</th>' + ('<th>Rolls won</th>' if 'won' in big else '') + '</tr>' + ''.join(
         f'<tr><td style="color:{p["color"]};font-weight:700">{H(p["name"])}</td><td{" class=top" if p is fast else ""}>{round(p["damage"] / p["secs"])}</td>' + ''.join(f'<td{" class=top" if p[k] == big[k] and p[k] else ""}>{B.kk(p[k]) if k in ("damage", "healing", "taken") else p[k]}</td>' for k in big) + '</tr>' for p in ps)
     val = lambda b: {'dps': f"+{b['gain']} DPS", 'hps': f"+{b['gain']} HPS", 'mana': f"+{b['mana']:,} mana a run", 'survive': 'survival'}[b['kind']]
     days = sorted({b['day'] for p in ps for b in p['buy'] if b['day']})
@@ -114,7 +115,7 @@ def main(a, folders):
 .runs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:20px}.run{position:relative;display:flex;align-items:flex-end;min-height:260px;border-radius:12px;overflow:hidden;color:var(--ink);text-decoration:none;background:var(--bg2)}
 .run>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.run::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,var(--bg) 8%,transparent 95%)}.run>div{position:relative;z-index:1;padding:20px}.run h3{font:700 24px/1.1 Cinzel,Georgia,serif;margin:0 0 6px}.run p{font-size:16px;margin-bottom:6px}.run span{color:var(--mute);font-size:14px}.run em{display:block;font-style:normal;font-weight:700;color:var(--acc);margin-top:8px}.run:hover em,.run:focus-visible em{text-decoration:underline}
 .scroll{overflow-x:auto}.cmp .top{font-weight:700;color:var(--acc)}.shop{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:28px 40px}.shop h3{font-size:19px}.shop h3 small{color:var(--mute);font-weight:400;font-size:14px}.shop .it{border-top:1px solid var(--line);padding:7px 0}.shop .it.m>b{font-size:14px}mark{background:var(--acc);color:var(--bg);border-radius:4px;padding:0 6px;font-size:12px;font-weight:700;white-space:nowrap}'''
-    title = f'The night of {d.day} {d:%b}'; names = ' and '.join([', '.join(x['dungeon'] for x in xs[:-1]), xs[-1]['dungeon']]) if len(xs) > 1 else xs[0]['dungeon']
+    title = f'The night of {d.day} {d:%b}'; ds = C.Counter(x['dungeon'] for x in xs); ns = [k + {1: '', 2: ' twice'}.get(v, f' {v} times') for k, v in ds.items()]; names = ' and '.join([', '.join(ns[:-1]), ns[-1]] if len(ns) > 1 else ns)
     page = f'''<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{H(title)}</title>
 <meta name="claude:search" content="{html.escape(f'One page for a night of WoW Forever dungeons: {names}. Group totals, an award for each player, a table of the night, links to each dungeon recap, and a shopping list with auction prices and the expected gain of each consumable for the next session. Dark page with the characters standing together.')}">
@@ -123,7 +124,7 @@ def main(a, folders):
 <section class="band"><div class="wrap"><h2>The dungeons</h2><div class="runs">{cards}</div></div></section>
 <section class="band alt"><div class="wrap"><h2>Awards</h2><p class="sub">One each, from the combat log.</p><div class="five">{five}</div></div></section>
 <section class="band"><div class="wrap"><h2>The night in numbers</h2><p class="sub">DPS counts fighting time only. The best of each column is highlighted.</p><div class="scroll"><table class="cmp">{tab}</table></div></div></section>
-<section class="band alt"><div class="wrap"><h2>Shopping list for next time</h2><p class="sub">Enough for {hours} hours each, at the level everyone has now. The gain is an estimate from tonight's own hits, each item on its own. Prices are the lowest seen on our auction house{f", last scanned {dt.date.fromisoformat(days[-1]).day} {dt.date.fromisoformat(days[-1]):%b}" if days else ""}, so check before buying.</p><div class="shop">{shop}</div></div></section>
+<section class="band alt"><div class="wrap"><h2>Shopping list for next time</h2><p class="sub">Enough for {hours} hour{'s' if hours > 1 else ''} each, at the level everyone has now. The gain is an estimate from tonight's own hits, each item on its own. Prices are the lowest seen on our auction house{f", last scanned {dt.date.fromisoformat(days[-1]).day} {dt.date.fromisoformat(days[-1]):%b}" if days else ""}, so check before buying.</p><div class="shop">{shop}</div></div></section>
 <footer class="band foot"><div class="wrap">Sources: the combat log, Nova Instance Tracker, Auctionator's saved prices, and Wowhead for item effects and spell scaling. Whether every elixir here stacks with the others in Forever has not been tested. Armor and health items add survival, not DPS. The log does not record food. Pictures are from the official Armory and Wowhead. World of Warcraft images are © Blizzard Entertainment. This is a fan page.</div></footer>
 <script>document.querySelectorAll('.crew img').forEach(i=>{{const f=()=>{{i.style.flexGrow=i.dataset.h*i.naturalWidth/i.naturalHeight}};i.complete&&i.naturalWidth?f():i.addEventListener('load',f)}})</script></body></html>'''
     if not s.get('find'): err.append('night.json has no "find"')

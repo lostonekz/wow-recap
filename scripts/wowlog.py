@@ -94,10 +94,15 @@ def nova():
 
 
 # ---- runs -------------------------------------------------------------------------------------
+OPEN = (0, 1)  # map ids of the two continents
+
+
 def find_runs(hours=None):
     """Every dungeon run in the combat logs, oldest first. A run is a stay in one copy of an instance:
-    the instance copy id inside creature GUIDs tells a reset apart from walking out and back in."""
-    segs = []
+    the instance copy id inside creature GUIDs tells a reset apart from walking out and back in.
+    The client sometimes logs no ZONE_CHANGE on the way in (15 Dec 2026), so a dungeon is also found by the
+    creatures of its copy turning up while the log still says open world."""
+    segs = []; names = {}
     uid_re = re.compile(r'(?:Creature|Vehicle)-0-\d+-(\d+)-(\d+)-')
     for path in logs():
         if hours and os.path.getmtime(path) < dt.datetime.now().timestamp() - hours * 3600: continue
@@ -108,7 +113,11 @@ def find_runs(hours=None):
             if cur and last_raw:
                 p = parse(last_raw)
                 if p: cur['end'] = max(cur['end'], p[0])
-            if cur: segs.append(cur)
+            if cur:
+                segs.append(cur)
+                for (i, u), (a, b, n) in cur.pop('inside').items():
+                    if n >= 50: segs.append({**cur, 'id': i, 'uid': u, 'start': a, 'end': b, 'bosses': sum(x == i and a - 60 <= t <= b + 60 for t, x in cur['pulls']), 'hidden': True})
+                cur['bosses'] = sum(x in (cur['id'], None) for t, x in cur.pop('pulls'))
             cur = None
         with open(path, encoding='utf-8', errors='replace') as fh:
             for raw in fh:
@@ -117,10 +126,18 @@ def find_runs(hours=None):
                     close()
                     p = parse(raw)
                     if p and p[1][0] == 'ZONE_CHANGE':
-                        cur = {'log': path, 'id': int(p[1][1]), 'name': p[1][2], 'start': p[0], 'end': p[0], 'uid': None, 'bosses': 0}
+                        cur = {'log': path, 'id': int(p[1][1]), 'name': p[1][2], 'start': p[0], 'end': p[0], 'uid': None, 'bosses': 0, 'inside': {}, 'pulls': []}
+                        if cur['id'] not in OPEN: names[cur['id']] = cur['name']
                 elif cur:
                     if cur['uid'] is None and (m := uid_re.search(raw)) and int(m[1]) == cur['id']: cur['uid'] = m[2]
-                    if 'ENCOUNTER_START' in head: cur['bosses'] += 1
+                    if cur['id'] in OPEN:
+                        for i, u in set(uid_re.findall(raw)):
+                            if int(i) in OPEN: continue
+                            p = parse(raw)
+                            if p: z = cur['inside'].setdefault((int(i), u), [p[0], p[0], 0]); z[1] = p[0]; z[2] += 1
+                    if 'ENCOUNTER_START' in head:
+                        p = parse(raw)
+                        if p: cur['pulls'].append((p[0], int(p[1][5]) if len(p[1]) > 5 and p[1][5].isdigit() else None))
                 last_raw = raw
         close()
     runs = []
@@ -133,6 +150,7 @@ def find_runs(hours=None):
     for r in runs:
         n = [x for x in nv if x['id'] == r['id'] and x['start'] < r['end'] and (x['end'] or x['start'] + 6 * 3600) > r['start']]
         r['nova'] = n[-1] if n else None
+        if r.pop('hidden', None): r['name'] = n[-1]['name'] if n else names.get(r['id'], r['name'])
         if n:
             r['start'] = min(r['start'], n[0]['start'])
             if n[-1]['end']: r['end'] = n[-1]['end']
@@ -157,14 +175,14 @@ def rows(run):
     with open(run['log'], encoding='utf-8', errors='replace') as fh:
         for raw in fh:
             p = parse(raw)
-            if p and run['start'] - 1800 <= p[0] <= run['end'] + 1: out.append((p[0], p[1][0], p[1]))
+            if p and run['start'] - 3600 <= p[0] <= run['end'] + 1: out.append((p[0], p[1][0], p[1]))
     return out
 
 
 def chat_loot(a, b):
     """Only '  Loot: ' lines of the chat log. Conversations in that file are private: never widen this filter."""
     p = GAME / 'Logs' / 'WoWChatLog.txt'
-    if not p.exists(): return None
+    if not p.exists() or os.path.getmtime(p) < a: return None  # chat logging was off for this run
     out, year = [], dt.datetime.fromtimestamp(b).year
     with open(p, encoding='utf-8', errors='replace') as fh:
         for l in fh:

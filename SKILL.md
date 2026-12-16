@@ -20,6 +20,8 @@ Pick runs by what was asked: no details means the latest night. Read the printou
 
 - `No Nova record`: the addon saves only at logout or `/reload`, so levels are missing. Ask for a logout or `/reload`, then rerun. If he'd rather not wait, go on: the page simply leaves levels out.
 - No runs at all: combat logging was probably off. Say so; nothing can be rebuilt without the log.
+- `No chat log`: `/chatlog` was off, so the loot rolls are gone for good and the pages leave loot out. Tell him to type `/chatlog` at the start of the next session.
+- The same dungeon twice in a night gives two pages, titled "run 1" and "run 2" by themselves.
 - A wrong role (two healers, an off-tank) is fixed with `roles` in the story, not by editing facts.
 
 ## 2. Look things up in the browser

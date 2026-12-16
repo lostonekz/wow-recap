@@ -80,6 +80,8 @@ v = review.review([(q[0], q[1][0], q[1]) for q in X], names, names.get, set(), [
 check('last 10 seconds: damage, healing, killer, cooldown ready', (d['taken'], d['healed'], d['killer'], d['ready'], d['potion']) == (1200, 200, 'Bad Boss', ['Death Coil'], False))
 check('casts: two started, one stopped, one landed', v['casts'] == [['Fireball', 2, 1, 1, 1200]]); check('the close call is logged', v['close'] and v['close'][0]['pct'] == 10)
 
+check('a heal over time is not taken for a direct heal', [e['kind'] for e in dps.effects('Apply Aura: Periodic Heal Value: 89 (SP mod: 0.1) ## Heal Value: 251 (SP mod: 0.714)')] == ['hot', 'heal'])
+
 # ---- every class
 for cls, (tell, want, item, use) in {'ROGUE': ('Sinister Strike', 'damage', 'agi', 'Increases Agility by 25 for 1 hour.'), 'HUNTER': ('Arcane Shot', 'damage', 'agi', 'Increases Agility by 25 for 1 hour.'), 'DRUID': ('Moonfire', 'damage', 'agi', 'Increases Agility by 25 for 1 hour.'),
                                      'MAGE': ('Frostbolt', 'damage', 'sp', 'Increases spell damage by up to 20 for 1 hour.'), 'PRIEST': ('Mind Blast', 'damage', 'sp', 'Increases spell damage by up to 20 for 1 hour.')}.items():
@@ -103,6 +105,15 @@ prices = importlib.import_module('prices'); item = b'\x41' + b'a'  # {"9155": {"
 blob = b'\xa1\x449155' + b'\xa2\x41m\x19\x1c\x84\x41h\xa1\x442535\x19\x1c\x84'
 (GAME / 'WTF/Account/X/SavedVariables/Auctionator.lua').write_bytes(b'AUCTIONATOR_PRICE_DATABASE = {\r\n["Realm"] = {\r\n"' + blob + b'",\r\n},\r\n}\r\nAUCTIONATOR_X = 1\r\n')
 wowlog.GAME = GAME; check('auction prices are read', prices.load() == {9155: {'copper': 7300, 'day': '2026-12-10'}})
+# the client can skip the ZONE_CHANGE on the way in: two copies back to back, then a third too short to count
+L.clear(); at(5000, 'ZONE_CHANGE,1,"Test <Keep> door",0'); BOSS = 'ENCOUNTER_START,9,"Bad Boss",1,5,500'
+for i in range(60): hit(5010 + i * 5, 'Aba', 333, 100)
+at(5100, BOSS); at(5400, 'ZONE_CHANGE,1,"Test <Keep> door",0'); hit(5402, 'Aba', 333, 100)
+for i in range(60): hit(5410 + i * 5, 'Aba', 444, 100)
+at(5500, BOSS); at(5800, 'ZONE_CHANGE,1,"Outside",0'); hit(5801, 'Aba', 555, 100)
+(GAME / 'Logs/WoWCombatLog-3.txt').write_text('\n'.join(L), encoding='utf-8'); R = [q for q in wowlog.find_runs() if q['uid'] in ('333', '444', '555')]
+check('runs are found when the log never says the dungeon was entered', [(q['uid'], q['bosses'], q['name'], round(q['end'] - q['start'])) for q in R] == [('333', 1, 'Test <Keep>', 295), ('444', 1, 'Test <Keep>', 295)] and not any(q['id'] == 1 for q in wowlog.find_runs())); print('    ', [(q['uid'], q['bosses'], q['name'], round(q['end'] - q['start'])) for q in R])
+(GAME / 'Logs/WoWCombatLog-3.txt').unlink()
 L.clear(); at(0, 'ZONE_CHANGE,1,"Outside",0')
 for i in range(40):
     if i == 20: at(100 + i * 3 - 1, f'SPELL_AURA_APPLIED,{who("Aba")},{who("Aba")},11390,"Arcane Elixir",0x1,BUFF')

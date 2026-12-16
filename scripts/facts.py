@@ -216,6 +216,9 @@ def make(run, idx):
     for p, c in model.unknown.items():
         for (sid, nm2), v in c.items():
             if v > .03 * model.total[p]: look[f'{sid} {nm2} ({p})'] = max(look[f'{sid} {nm2} ({p})'], v)
+    for p in players:
+        for (sid, nm2), v in model.unheal[p['name']].items():
+            if p['role'] == 'healer' and v > .03 * p['healing']: look[f"{sid} {nm2} ({p['name']})"] = v
     # bosses
     out = []
     for x in bosses:
@@ -295,7 +298,7 @@ def trace(folder, player, enemy, t1, t2):
         h, m, c = map(int, s.split(':')); t = day.replace(hour=h, minute=m, second=c, microsecond=0)
         return (t if t.timestamp() >= x['start'] - 60 else t + W.dt.timedelta(days=1)).timestamp()
     a, b = at(t1), at(t2); A, B, ident = [], [], None
-    for t, ev, f in W.rows({'log': x['log'], 'start': a + 1800, 'end': b}):
+    for t, ev, f in W.rows({'log': x['log'], 'start': a + 3600, 'end': b}):
         if t < a or len(f) < 9: continue
         k = 9 if ev.startswith('SWING') else 12
         if len(f) > k + 4 and f[k + 2].isdigit() and f[k + 3].isdigit() and int(f[k + 3]):

@@ -30,7 +30,7 @@ def effects(text):
     for part in text.split('##'):
         base = re.search(r'Value: (-?\d+)', part); sp = re.search(r'SP mod: ([\d.]+)', part)
         kind = ('weapon' if re.search(r'Weapon Damage', part) else 'dot' if re.search(r'Periodic Damage|Periodically Leech', part) else 'direct' if 'School Damage' in part or 'Health Leech' in part
-                else 'heal' if re.search(r'\bHeal\b', part) else 'hot' if 'Periodic Heal' in part else None)
+                else 'hot' if 'Periodic Heal' in part else 'heal' if re.search(r'\bHeal\b', part) else None)
         if kind: out.append({'kind': kind, 'base': int(base[1]) if base else 0, 'sp': float(sp[1]) if sp else 0, 'pct': '- %' in part, 'norm': 'Normalized' in part})
     return out
 
@@ -38,7 +38,7 @@ def effects(text):
 class Model:
     def __init__(self, R, gname, summoned, suffix):
         self.book = {int(k): (v[0], effects(v[1])) for k, v in json.load(open(W.SKILL / 'assets/spells.json', encoding='utf-8')).items()}
-        self.hits = C.defaultdict(list); self.total = C.Counter(); gaps = C.defaultdict(C.Counter); last = {}; sp = C.Counter(); times = []; self.unknown = C.defaultdict(C.Counter)
+        self.hits = C.defaultdict(list); self.total = C.Counter(); gaps = C.defaultdict(C.Counter); last = {}; sp = C.Counter(); times = []; self.unknown = C.defaultdict(C.Counter); self.unheal = C.defaultdict(C.Counter)
         for t, ev, f in R:
             p = gname.get(f[1]) if len(f) > 8 else None
             if not p: continue
@@ -56,7 +56,7 @@ class Model:
             else: real = amt; times.append(t); self.total[p] += amt
             sid = 0 if k == 9 else int(f[9])
             kind = 'swing' if k == 9 else 'shot' if ev == 'RANGE_DAMAGE' or (sid and f[10] in ('Auto Shot', 'Shoot')) else ('hot' if 'PERIODIC' in ev else 'heal') if heal else 'dot' if 'PERIODIC' in ev else 'direct'
-            if kind in ('direct', 'dot') and sid not in self.book: self.unknown[p][(sid, f[10])] += amt
+            if kind not in ('swing', 'shot') and sid not in self.book: (self.unheal if heal else self.unknown)[p][(sid, f[10])] += amt
             self.hits[p].append((t, sid, '' if k == 9 else f[10], kind, int(f[11], 16) if k == 12 else 1, real, amt, raw, sp[p]))
         self.speed = {p: max((s for s in c if s >= 1.2), key=lambda s: c[s], default=2.6) for p, c in gaps.items()}
         times.sort(); self.fight = max(1, sum(min(b - a, 5) for a, b in zip(times, times[1:]) if b - a <= 5))

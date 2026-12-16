@@ -34,7 +34,7 @@ def main(folder, source=None):
         title, sub, figs = n['title'], n['names'], [f[:2] for f in n['figs']][:5]; x = load(src / 'facts.json')
     else:
         src, s, x = folder, load(folder / 'story.json'), load(folder / 'facts.json'); wipes = sum(not b['win'] for b in x['bosses']); tot = lambda k: sum(p[k] for p in x['players'])
-        title = x['dungeon']; d = W.dt.datetime.fromtimestamp(x['start']); sub = f"{d:%A} {d.day} {d:%b}, {x['from']} to {x['to']}"
+        import review as V; k, n = V.twin(x); title = x['dungeon'] + (f', run {k}' if n > 1 else ''); d = W.dt.datetime.fromtimestamp(x['start']); sub = f"{d:%A} {d.day} {d:%b}, {x['from']} to {x['to']}"
         figs = [[len({b['name'] for b in x['bosses'] if b['win']}), 'bosses'], [len(x['deaths']), 'deaths'], [f"{x['minutes']} min", 'inside'], [B.kk(tot('damage')), 'damage'], [tot('kicks'), 'casts stopped']]
         if wipes: figs[1] = [wipes, 'wipes']
     pal = {'bg': '#101418', 'ink': '#eef1f2', 'acc': '#ffb454', **(load(src / 'story.json').get('palette') or {}), **s.get('palette', {})}; im = load(src / 'images.json')
