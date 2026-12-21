@@ -5,7 +5,8 @@
   facts.py trace <run folder> <player> <enemy> <HH:MM:SS> <HH:MM:SS>
                                                   add a two-line health chart to facts.json
 """
-import argparse, collections as C, json, math, sys
+import argparse, collections as C, json, math, sys, time
+import armory as A
 import dps as E
 import review as V
 import wowlog as W
@@ -118,6 +119,15 @@ def consumables(rows, run, gname, players, model):
                 elif g['minutes'] and out < run['end'] - 300: e.update(id=g['id'], name=g['name'], icon=g['icon'], use=g['use'], ran_out=W.hms(out)); E.estimate(model, p, e, None, out, run['end'] - out); p['missing'].append(e)
 
 
+def armory_levels(players, end):
+    """Levels Nova did not give, from the Armory, each with the time the Armory last updated it.
+    `level_old` marks one from before the run ended: the real level is that or higher."""
+    for p in players:
+        if p['level']: continue
+        got = A.level(A.page(p['full']))
+        if got: p['level'], p['level_at'], p['level_old'] = got[0], got[1], got[1] < end; time.sleep(1)  # gentle on purpose
+
+
 # ---- the run ------------------------------------------------------------------------------------
 def make(run, idx):
     allrows = W.rows(run)
@@ -210,6 +220,7 @@ def make(run, idx):
                         'purges': n[p]['purges'], 'avoid_pct': round(100 * n[p]['avoid'] / max(1, n[p]['avoid'] + n[p]['hit'])),
                         'top': S[p]['spells'].most_common(6), 'healto': S[p]['healto'].most_common(6), 'biggest': big.get(p), 'low': low.get(p),
                         'casts': casts[p].most_common(15), 'won': []})
+    armory_levels(players, b)
     model = E.Model(R, gname, summoned, suffix)
     consumables(allrows, run, gname, players, model)
     look = C.Counter()
@@ -266,12 +277,14 @@ def make(run, idx):
 def show(folder, x):
     P = print
     P(f"\n=== {x['dungeon']}  {x['date']} {x['from']}-{x['to']} ({x['minutes']} min)  avg level {x['avg_level']}\nfolder: {folder}")
-    if not x['has_nova']: P('!! No Nova record: levels missing and exit time estimated. The player has to log out or /reload, then rerun.')
+    arm = [f"{p['name']} {p['level']}{'+' if p['level_old'] else ''} ({W.day(p['level_at'])} {W.hms(p['level_at'])[:5]})" for p in x['players'] if p.get('level_at')]
+    if not x['has_nova']: P(f"!! No Nova record: exit time estimated, levels {'from the Armory' if arm else 'missing'}. A logout or /reload, then a rerun, gives the exact ones.")
+    if arm: P('!! ARMORY LEVELS and when it last updated each. A + is from before the run ended, so the real level may be higher:', ', '.join(arm))
     if not x['has_chat_log']: P('!! No chat log: no loot rolls. /chatlog turns it on.')
     P(f"fight time {x['fight_secs']} s of {x['end'] - x['start']:.0f} s")
     if x['look_up']: P('!! LOOK UP the scaling of these spells (SKILL.md, step 2), then rerun:', x['look_up'])
     for p in x['players']:
-        lv = f"{p['entered']}->{p['level']}" if p['entered'] and p['entered'] != p['level'] else p['level']
+        lv = f"{p['entered']}->{p['level']}" if p['entered'] and p['entered'] != p['level'] else f"{p['level']}{'+' if p.get('level_old') else ''}"
         P(f"\n{p['name']}: {p['class']} {p['role']}, level {lv}, ilvl {p['ilvl']} | dmg {p['damage']:,} (pet {p['pet']:,}) heal {p['healing']:,} taken {p['taken']:,} "
           f"| kb {p['kb']} kicks {p['kicks']} cleanses {p['cleanses']} purges {p['purges']} avoid {p['avoid_pct']}%")
         P('  top', p['top'][:5]); P('  heals', p['healto'][:4]); P('  biggest', p['biggest'], '| low', p['low']); P('  casts', p['casts'][:12])

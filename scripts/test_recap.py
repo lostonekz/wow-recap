@@ -3,6 +3,7 @@ Needs no game and no network."""
 import contextlib, datetime as dt, io, json, os, pathlib, subprocess, sys, tempfile
 T = pathlib.Path(tempfile.mkdtemp(prefix='wow-recap-test-')); GAME = T / 'game'; OUT = T / 'out'
 (GAME / 'Logs').mkdir(parents=True); (GAME / 'WTF/Account/X/SavedVariables').mkdir(parents=True)
+os.environ['WOW_RECAP_OFFLINE'] = '1'  # no Armory lookups from here or from the scripts run below
 HERE = pathlib.Path(__file__).parent; ENV = {**os.environ, 'WOW_FOREVER_DIR': str(GAME), 'WOW_RECAP_OUT': str(OUT), 'PYTHONIOENCODING': 'utf-8'}
 bad = 0
 
@@ -79,6 +80,17 @@ review.cooldown = lambda sid: 120; names = {v[0]: k for k, v in G.items()}
 v = review.review([(q[0], q[1][0], q[1]) for q in X], names, names.get, set(), [], facts.suffix); d = v['deaths'][0]
 check('last 10 seconds: damage, healing, killer, cooldown ready', (d['taken'], d['healed'], d['killer'], d['ready'], d['potion']) == (1200, 200, 'Bad Boss', ['Death Coil'], False))
 check('casts: two started, one stopped, one landed', v['casts'] == [['Fireball', 2, 1, 1, 1200]]); check('the close call is logged', v['close'] and v['close'][0]['pct'] == 10)
+
+# ---- levels from the Armory when Nova has none
+armory = importlib.import_module('armory'); snap = lambda lv, t: f'x,"lastUpdatedTimestamp":{{"epoch":{t * 1000},"iso8601":"z"}},"level":{lv},"media":{{'
+check('the Armory level comes with its date, a page without one gives nothing, and offline asks nobody', armory.level(snap(18, 2000)) == (18, 2000.0) and armory.level('<html></html>') is None and armory.page('Aba-Secretname') is None)
+check('with no Nova and no Armory the level stays empty', all(p['level'] is None and 'level_at' not in p for p in a['players']))
+armory.page = {'A-B': snap(18, 2000), 'C-D': snap(15, 500), 'E-F': snap(60, 2000), 'G-H': ''}.get
+Q = [{'full': 'A-B', 'level': None}, {'full': 'C-D', 'level': None}, {'full': 'E-F', 'level': 30}, {'full': 'G-H', 'level': None}]; facts.armory_levels(Q, 1000)
+check('levels Nova lacks come from the Armory, marked when older than the run, and Nova wins', [(q['level'], q.get('level_old')) for q in Q] == [(18, False), (15, True), (30, None), (None, None)])
+f0 = json.loads((D[0] / 'facts.json').read_text(encoding='utf-8')); f0['players'][0].update(level=15, level_at=500, level_old=True); (D[0] / 'facts.json').write_text(json.dumps(f0), encoding='utf-8')
+S['lines'] = {'Aba': 'x', 'Bob': 'y', 'Cy': 'z'}; (D[0] / 'story.json').write_text(json.dumps(S)); r = run('build.py', str(D[0])); page = (D[0] / 'index.html').read_text(encoding='utf-8')
+check('an Armory level older than the run shows with a + and names its source', r.returncode == 0 and 'Level 15+' in page and 'official Armory' in page); r.returncode and print(r.stdout[:800], r.stderr)
 
 check('a heal over time is not taken for a direct heal', [e['kind'] for e in dps.effects('Apply Aura: Periodic Heal Value: 89 (SP mod: 0.1) ## Heal Value: 251 (SP mod: 0.714)')] == ['hot', 'heal'])
 

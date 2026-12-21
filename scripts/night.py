@@ -29,7 +29,7 @@ def merge(xs):
             q = out.setdefault(p['full'], {'name': p['name'], 'full': p['full'], 'class': p['class'], 'role': p['role'], 'color': p['color'], 'runs': 0, 'secs': 0, 'rolls': [], 'won': 0, 'deaths': 0, 'lost': 0, 'biggest': None,
                                             **{k: 0 for k in ('damage', 'healing', 'taken', 'kb', 'kicks', 'cleanses', 'purges')}})
             for k in ('damage', 'healing', 'taken', 'kb', 'kicks', 'cleanses', 'purges'): q[k] += p[k]
-            q['runs'] += 1; q['secs'] += x['fight_secs']; q['won'] += len(p['won']); q['level'], q['ilvl'], q['role'] = p['level'], p['ilvl'], p['role']
+            q['runs'] += 1; q['secs'] += x['fight_secs']; q['won'] += len(p['won']); q['level'], q['level_old'], q['ilvl'], q['role'] = p['level'], p.get('level_old'), p['ilvl'], p['role']
             q['deaths'] += sum(d['who'] == p['name'] for d in x['deaths']); q['lost'] += sum(m['lost'] for m in p['missing'] if m['kind'] == 'dps')
             if p['biggest'] and (not q['biggest'] or p['biggest']['amt'] > q['biggest']['amt']): q['biggest'] = p['biggest']
             q['next'] = p['next']; q.setdefault('all_next', []).append({m['id']: m for m in p['next']})
@@ -100,7 +100,7 @@ def main(a, folders):
     val = lambda b: {'dps': f"+{b['gain']} DPS", 'hps': f"+{b['gain']} HPS", 'mana': f"+{b['mana']:,} mana a run", 'survive': 'survival'}[b['kind']]
     days = sorted({b['day'] for p in ps for b in p['buy'] if b['day']})
     old = lambda z: f" on {dt.date.fromisoformat(z).day} {dt.date.fromisoformat(z):%b}" if z and z != days[-1] else ''
-    shop = ''.join(f'<div><h3 style="color:{p["color"]}">{H(p["name"])} <small>{("level %s, " % p["level"]) if p["level"] else ""}about {P.gold(p["cost"])}</small></h3>' + ''.join(
+    shop = ''.join(f'<div><h3 style="color:{p["color"]}">{H(p["name"])} <small>{("level %s%s, " % (p["level"], "+" if p["level_old"] else "")) if p["level"] else ""}about {P.gold(p["cost"])}</small></h3>' + ''.join(
         f'<div class="it m">{ico(b["icon"])}<span>{b["qty"]}x {H(b["name"])}{" <mark>best value</mark>" if id(b) in best else ""}<small>{H(B.effect(b["use"]))}, {P.gold(b["cost"]) + (" in all" if b["qty"] > 1 else "") + old(b["day"]) if b["cost"] else "no price seen"}{", already used tonight" if b["had"] else ""}</small></span><b>{val(b)}</b></div>' for b in p['buy']) + '</div>' for p in ps if p['buy'])
     d = dt.datetime.fromtimestamp(xs[0]['start'])
     tot = lambda k: sum(p[k] for p in ps); kills = sum(len({b['name'] for b in x['bosses'] if b['win']}) for x in xs)
@@ -124,7 +124,7 @@ def main(a, folders):
 <section class="band"><div class="wrap"><h2>The dungeons</h2><div class="runs">{cards}</div></div></section>
 <section class="band alt"><div class="wrap"><h2>Awards</h2><p class="sub">One each, from the combat log.</p><div class="five">{five}</div></div></section>
 <section class="band"><div class="wrap"><h2>The night in numbers</h2><p class="sub">DPS counts fighting time only. The best of each column is highlighted.</p><div class="scroll"><table class="cmp">{tab}</table></div></div></section>
-<section class="band alt"><div class="wrap"><h2>Shopping list for next time</h2><p class="sub">Enough for {hours} hour{'s' if hours > 1 else ''} each, at the level everyone has now. The gain is an estimate from tonight's own hits, each item on its own. Prices are the lowest seen on our auction house{f", last scanned {dt.date.fromisoformat(days[-1]).day} {dt.date.fromisoformat(days[-1]):%b}" if days else ""}, so check before buying.</p><div class="shop">{shop}</div></div></section>
+<section class="band alt"><div class="wrap"><h2>Shopping list for next time</h2><p class="sub">Enough for {hours} hour{'s' if hours > 1 else ''} each, at the level everyone has now. The gain is an estimate from tonight's own hits, each item on its own. Prices are the lowest seen on our auction house{f", last scanned {dt.date.fromisoformat(days[-1]).day} {dt.date.fromisoformat(days[-1]):%b}" if days else ""}, so check before buying.{" A level with a + is from the official Armory, last updated there before the run ended, so the real level may be higher." if any(p["level_old"] for p in ps) else ""}</p><div class="shop">{shop}</div></div></section>
 <footer class="band foot"><div class="wrap">Sources: the combat log, Nova Instance Tracker, Auctionator's saved prices, and Wowhead for item effects and spell scaling. Whether every elixir here stacks with the others in Forever has not been tested. Armor and health items add survival, not DPS. The log does not record food. Pictures are from the official Armory and Wowhead. World of Warcraft images are © Blizzard Entertainment. This is a fan page.</div></footer>
 <script>document.querySelectorAll('.crew img').forEach(i=>{{const f=()=>{{i.style.flexGrow=i.dataset.h*i.naturalWidth/i.naturalHeight}};i.complete&&i.naturalWidth?f():i.addEventListener('load',f)}})</script></body></html>'''
     if not s.get('find'): err.append('night.json has no "find"')

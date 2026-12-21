@@ -98,7 +98,7 @@ def build(folder):
         p['line'] = s.get('lines', {}).get(p['name'], '')
         if not p['line']: err.append(f"story.json has no line for {p['name']}")
         p['label'] = CLASS(p['class']) + ', ' + {'tank': 'tank', 'healer': 'healer', 'damage': 'damage'}[p['role']]
-        lv = f"Level {p['entered']} to {p['level']}" if p['entered'] and p['level'] and p['entered'] < p['level'] else f"Level {p['level']}" if p['level'] else ''
+        lv = f"Level {p['entered']} to {p['level']}" if p['entered'] and p['level'] and p['entered'] < p['level'] else f"Level {p['level']}{'+' if p.get('level_old') else ''}" if p['level'] else ''
         p['lv'] = ', '.join(z for z in (lv, f"item level {p['ilvl']}" if p['ilvl'] else '') if z)
         pi = im['players'].get(p['name'], {})
         p['avatar'] = pi.get('avatar') or ico(f"classicon_{(p['class'] or '').lower()}")
@@ -142,10 +142,11 @@ def build(folder):
     team = f"For the whole group they come to about {gl / x['fight_secs']:.0f} DPS, or {100 * gl / max(1, tot('damage')):.1f}% of the group\'s damage. " if gl else ''
     note = ('Rolls won are the drops the group rolled on. ' if x['has_chat_log'] else '') + 'Missing consumables are ones each player had the level to use that never showed up in the combat log, with an estimate of what each would have added to that player\'s own hits. ' + team + 'The log does not record food buffs, so food is not judged.'
     foot = ('Sources: the combat log (damage, healing, kills, interrupts, health, boss pulls, item levels, consumables)' + (', the party loot rolls in the chat log' if x['has_chat_log'] else '') + (', and Nova Instance Tracker (levels, entry and exit)' if x['has_nova'] else '')
+            + (', and the official Armory (levels; one with a + was last updated there before the run ended, so the real level may be higher)' if any(p.get('level_at') for p in P) else '')
             + '. Damage includes overkill. Healing leaves out overhealing. Lowest health includes health warlocks spent on Life Tap. Weapon oils and stones only show when applied, so one put on just before entering could be missed. '
             + f"DPS lost is an estimate: each item\'s bonus, put through the spell scaling on Wowhead and the hits, crits and armor in the log, over the {round(x['fight_secs'] / 60)} minutes the group spent fighting. Each item is counted on its own, and pets and abilities with no published scaling are left out. Armor and health items add survival, not DPS. "
             + 'Character pictures are from the official Armory. Enemy, item and dungeon pictures are from Wowhead. World of Warcraft images are © Blizzard Entertainment. This is a fan page.')
-    data = {'players': [{k: v for k, v in p.items() if k not in ('full', 'casts', 'class', 'entered', 'level', 'ilvl')} for p in P], 'bosses': [{k: v for k, v in b.items() if k != 'mobs'} for b in x['bosses']],
+    data = {'players': [{k: v for k, v in p.items() if k not in ('full', 'casts', 'class', 'entered', 'level', 'level_at', 'level_old', 'ilvl')} for p in P], 'bosses': [{k: v for k, v in b.items() if k != 'mobs'} for b in x['bosses']],
             'crew': crew, 'figs': [[str(a) for a in f[:2]] + f[2:] for f in figs], 'loot': x['has_chat_log'], 'per_minute': x['per_minute'], 'start': x['start'], 'hurt': x['hurt'],
             'interrupts': x['interrupts'], 'trace': x.get('trace'), 'feature': kind, 'moments': sorted(s.get('moments', []), key=lambda m: (m[0] < x['from'], m[0]))}
     data['img'] = {n: uri(folder, n) for n in sorted(set(re.findall(r'img/[\w.\-]+\.\w+', json.dumps(data))))}  # each picture once, so the page is a single file

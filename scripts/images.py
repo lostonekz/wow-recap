@@ -10,13 +10,13 @@ sources.json is written by Claude after looking in the browser (see SKILL.md):
 Anything that fails to download is skipped: the page falls back to class icons or leaves the spot out.
 """
 import concurrent.futures as cf, io, json, pathlib, re, sys, time, urllib.parse, urllib.request
+import armory as A
 import wowlog as W
 try: from PIL import Image
 except ImportError: Image = None
 
 ICON = 'https://wow.zamimg.com/images/wow/icons/large/{}.jpg'
 TIP = 'https://nether.wowhead.com/forever/tooltip/{}/{}'
-ARMORY = 'https://worldofwarcraft.blizzard.com/en-us/forever/{}/armory/character/{}'
 HOSTS = ('wow.zamimg.com', 'render.worldofwarcraft.com')
 
 
@@ -68,9 +68,8 @@ def main(folder):
     for p in x['players']:
         for c in p['used'] + p['missing'] + p.get('next', []): icon(c['icon'])
         if p['class']: icon(f"classicon_{p['class'].lower()}")
-        region = 'eu' if '-EU' in p['full'].upper() else 'us'
-        page = fetch(ARMORY.format(region, urllib.parse.quote(p['full'].lower())))
-        m = page and re.search(r'https://render\.worldofwarcraft\.com/[\w\-]+/character/[\d/]+-(?=avatar)', page.decode('utf-8', 'replace'))
+        page = A.page(p['full'])
+        m = page and re.search(r'https://render\.worldofwarcraft\.com/[\w\-]+/character/[\d/]+-(?=avatar)', page)
         if m:
             key = W.slug(p['name'])
             out['players'][p['name']] = {'full': save(fetch(m[0] + 'main-raw.png'), img / f'p-{key}', (620, 620), crop=True),

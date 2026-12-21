@@ -18,7 +18,7 @@ python S/facts.py make          # facts.json for the latest night. --pick 2,3 fo
 
 Pick runs by what was asked: no details means the latest night. Read the printout, it is the material for the story. `CASTS`, `PACE`, `CLOSE CALLS` and `DEATHS` are the material for the tips. `EARLIER RUNS HERE` means the page will get a comparison table by itself.
 
-- `No Nova record`: the addon saves only at logout or `/reload`, so levels are missing. Ask for a logout or `/reload`, then rerun. If he'd rather not wait, go on: the page simply leaves levels out.
+- `No Nova record`: the addon saves only at logout or `/reload`. Levels then come from the official Armory, which updates on its own clock. `ARMORY LEVELS` prints each one with the time of its last update; a `+` (shown on the page too) means that was before the run ended, so the real level may be higher. Tell him which ones are old. A logout or `/reload` and a rerun gives the exact levels. A character the Armory does not know stays without one.
 - No runs at all: combat logging was probably off. Say so; nothing can be rebuilt without the log.
 - `No chat log`: `/chatlog` was off, so the loot rolls are gone for good and the pages leave loot out. Tell him to type `/chatlog` at the start of the next session.
 - The same dungeon twice in a night gives two pages, titled "run 1" and "run 2" by themselves.
@@ -136,6 +136,7 @@ Reply with the links first, then the two or three findings worth knowing, then a
 
 ## What the numbers mean
 
+- **Level** is from Nova Instance Tracker and **item level** from the combat log. Without a Nova record the level is from the Armory: `15+` means the Armory last updated that character before the run ended. Missing consumables and the shopping list use that level, so with a `+` they can be a tier low.
 - **Missing** means the player had the level for it and the log never shows it. **Food is never logged by this client**, so never claim someone skipped food.
 - **DPS lost** is an estimate per item, alone, over the time the group was fighting (not the whole stay). It uses each player's real hits, crits and armor, plus the spell scaling from Wowhead. Armor and health items show "no DPS", healing items show healing per second, mana items show mana. Pets are left out. The method is in `scripts/dps.py`.
 - **Shopping list**: enough for a night as long as this one, at the level each player has now. `best value` is the most DPS per gold. Whether all the elixirs stack in Forever is untested.
@@ -151,3 +152,4 @@ Reply with the links first, then the two or three findings worth knowing, then a
 - `python S/make_consumables.py` refreshes the consumable list after a patch. The recommended lines per role are `LINES` and `WANT` in `facts.py`.
 - `python S/test_recap.py` checks the scripts on made-up logs. Run it after changing any of them.
 - Another game folder: set `WOW_FOREVER_DIR`.
+- No network: set `WOW_RECAP_OFFLINE` (the tests do). The Armory is then not asked, so its levels and character pictures are left out.
