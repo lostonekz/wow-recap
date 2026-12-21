@@ -100,7 +100,7 @@ def main(a, folders):
     val = lambda b: {'dps': f"+{b['gain']} DPS", 'hps': f"+{b['gain']} HPS", 'mana': f"+{b['mana']:,} mana a run", 'survive': 'survival'}[b['kind']]
     days = sorted({b['day'] for p in ps for b in p['buy'] if b['day']})
     old = lambda z: f" on {dt.date.fromisoformat(z).day} {dt.date.fromisoformat(z):%b}" if z and z != days[-1] else ''
-    shop = ''.join(f'<div><h3 style="color:{p["color"]}">{H(p["name"])} <small>level {p["level"]}, about {P.gold(p["cost"])}</small></h3>' + ''.join(
+    shop = ''.join(f'<div><h3 style="color:{p["color"]}">{H(p["name"])} <small>{("level %s, " % p["level"]) if p["level"] else ""}about {P.gold(p["cost"])}</small></h3>' + ''.join(
         f'<div class="it m">{ico(b["icon"])}<span>{b["qty"]}x {H(b["name"])}{" <mark>best value</mark>" if id(b) in best else ""}<small>{H(B.effect(b["use"]))}, {P.gold(b["cost"]) + (" in all" if b["qty"] > 1 else "") + old(b["day"]) if b["cost"] else "no price seen"}{", already used tonight" if b["had"] else ""}</small></span><b>{val(b)}</b></div>' for b in p['buy']) + '</div>' for p in ps if p['buy'])
     d = dt.datetime.fromtimestamp(xs[0]['start'])
     tot = lambda k: sum(p[k] for p in ps); kills = sum(len({b['name'] for b in x['bosses'] if b['win']}) for x in xs)

@@ -158,5 +158,77 @@
 "8005": [
 "Healing Wave",
 "Heal Value: 685 (SP mod: 0.857)"
+],
+"1279983": [
+"Flamestrike",
+"School Damage (Fire) Value: 11 (SP mod: 0.032)"
+],
+"1449": [
+"Arcane Explosion",
+"School Damage (Arcane) Value: 32 (SP mod: 0.143)"
+],
+"1757": [
+"Sinister Strike",
+"#1 Normalized Weapon Damage Value: 6 ## #2 Give Power (Combo Points) Value: 1"
+],
+"20280": [
+"Judgement of Righteousness",
+"#1 School Damage (Holy) Value: 26 (SP mod: 0.429) ## #3 Dummy Value: 216 (SP mod: 0.125)"
+],
+"2120": [
+"Flamestrike",
+"#1 School Damage (Fire) Value: 60 (SP mod: 0.157) ## #2 Create Area Trigger (41266) ## #3 Apply Aura: Periodic Dummy Interval: 2 seconds"
+],
+"25740": [
+"Seal of Righteousness",
+"School Damage (Holy) Value: 6"
+],
+"285": [
+"Heroic Strike",
+"Weapon Damage - No School Value: 32"
+],
+"29469": [
+"Flametongue Attack",
+"School Damage (Fire) (SP mod: 0.1)"
+],
+"4066": [
+"Small Bronze Bomb",
+"#1 School Damage (Fire) Value: 85 ## #2 Apply Aura: Stun Value: 2"
+],
+"408423": [
+"Fire Nova",
+"School Damage (Fire) Value: 33 (SP mod: 0.143)"
+],
+"547": [
+"Healing Wave",
+"Heal Value: 131 (SP mod: 0.714)"
+],
+"6343": [
+"Thunder Clap",
+"#1 School Damage (Physical) Value: 10 ## #2 Apply Aura: Mod Melee Attack Speed Value: -20"
+],
+"6546": [
+"Rend",
+"Apply Aura: Periodic Damage Value: 7 every 3 seconds"
+],
+"6572": [
+"Revenge",
+"School Damage (Physical) Value: 22"
+],
+"6760": [
+"Eviscerate",
+"#1 School Damage (Physical) Value: 8 ## #2 Dummy"
+],
+"7269": [
+"Arcane Missiles",
+"School Damage (Arcane) Value: 34 (SP mod: 0.286)"
+],
+"8044": [
+"Earth Shock",
+"#1 School Damage (Nature) Value: 36 (SP mod: 0.386)"
+],
+"8050": [
+"Flame Shock",
+"#1 School Damage (Fire) Value: 25 (SP mod: 0.214) ## #2 Apply Aura: Periodic Damage Value: 7 every 3 seconds (SP mod: 0.1)"
 ]
 }
