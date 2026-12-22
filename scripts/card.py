@@ -31,9 +31,9 @@ def main(folder, source=None):
     if (folder / 'night.json').exists():
         s, n = load(folder / 'night.json'), load(folder / 'night-facts.json'); date = folder.name[:10]
         src = pathlib.Path(source) if source else max((p.parent for p in W.OUT.glob(f'{date}-*/images.json')), key=lambda p: p.name[-4:])
-        title, sub, figs = n['title'], n['names'], [f[:2] for f in n['figs']][:5]; x = load(src / 'facts.json')
+        title, sub, figs = n['title'], n['names'], [f[:2] for f in n['figs']][:5]; x = load(src / 'facts.json'); crew = None if source else n.get('crew')
     else:
-        src, s, x = folder, load(folder / 'story.json'), load(folder / 'facts.json'); wipes = sum(not b['win'] for b in x['bosses']); tot = lambda k: sum(p[k] for p in x['players'])
+        crew = None; src, s, x = folder, load(folder / 'story.json'), load(folder / 'facts.json'); wipes = sum(not b['win'] for b in x['bosses']); tot = lambda k: sum(p[k] for p in x['players'])
         import review as V; k, n = V.twin(x); title = x['dungeon'] + (f', run {k}' if n > 1 else ''); d = W.dt.datetime.fromtimestamp(x['start']); sub = f"{d:%A} {d.day} {d:%b}, {x['from']} to {x['to']}"
         figs = [[len({b['name'] for b in x['bosses'] if b['win']}), 'bosses'], [len(x['deaths']), 'deaths'], [f"{x['minutes']} min", 'inside'], [B.kk(tot('damage')), 'damage'], [tot('kicks'), 'casts stopped']]
         if wipes: figs[1] = [wipes, 'wipes']
@@ -47,12 +47,13 @@ def main(folder, source=None):
     shade = Image.new('L', (w, h)); px = [int(235 * max(0, min(1, 1.15 - i / (w * .62)))) for i in range(w)]
     row = Image.new('L', (w, 1)); row.putdata(px); shade = row.resize((w, h)); floor = Image.new('L', (1, h)); floor.putdata([int(255 * max(0, (j / h - .72) / .28) ** 1.3) for j in range(h)])
     out.paste(bg, (0, 0), shade); out.paste(bg, (0, 0), floor.resize((w, h)))
-    # the crew: tank in the middle and in front
-    ps = [p for p in x['players'] if (im.get('players') or {}).get(p['name'], {}).get('full')]; line = []
-    for i, p in enumerate(ps): line.insert(len(line) if i % 2 else 0, (i, p))
+    # the crew: tank in the middle and in front. A night shows everyone who played in any of its runs
+    ps = [(p, src / im['players'][p['name']]['full']) for p in x['players'] if (im.get('players') or {}).get(p['name'], {}).get('full')]; line = []
+    if crew: ps = [(p, pathlib.Path(p['pic'])) for p in crew if pathlib.Path(p['pic']).exists()]
+    for i, (p, f) in enumerate(ps): line.insert(len(line) if i % 2 else 0, (i, p, f))
     size = {'tank': 1, 'damage': .9, 'healer': .86}; pics = []
-    for i, p in line:
-        c = Image.open(src / im['players'][p['name']]['full']).convert('RGBA'); pics.append([i, p, c, c.width / c.height * size[p['role']]])
+    for i, p, f in line:
+        c = Image.open(f).convert('RGBA'); pics.append([i, p, c, c.width / c.height * size[p['role']]])
     if pics:
         room, lap = 1010, .80; H = min(560, room / (sum(q[3] for q in pics) * lap + pics[-1][3] * (1 - lap))); x0, at = 560, []
         for i, p, c, a in pics: at.append((i, p, c.resize((round(H * a), round(H * size[p['role']])), Image.LANCZOS), round(x0))); x0 += H * a * lap
@@ -65,7 +66,8 @@ def main(folder, source=None):
     y += 30
     for l in wrap(d, s.get('find', ''), body(36), 480): d.text((70, y), l, font=body(36), fill=ink); y += 48
     if pics:
-        for i, p, c, q in at: d.text((q + c.width // 2, 722), p['name'], font=bold(28), fill=rgb(p['color']), anchor='ma', stroke_width=3, stroke_fill=bg)
+        many = len(at) > 5  # a crowd gets smaller names on two rows, so neighbours never touch
+        for k, (i, p, c, q) in enumerate(at): d.text((q + c.width // 2, 714 + 24 * (k % 2) if many else 722), p['name'], font=bold(20 if many else 28), fill=rgb(p['color']), anchor='ma', stroke_width=3, stroke_fill=bg)
     for i, (a, b) in enumerate(figs): q = 70 + i * 305; d.text((q, 772), str(a), font=bold(54), fill=acc if i < 2 else ink); d.text((q, 836), str(b), font=body(26), fill=tuple((a * 7 + b * 3) // 10 for a, b in zip(ink, bg)))
     out.save(folder / 'card.png', optimize=True); print(folder / 'card.png', (folder / 'card.png').stat().st_size // 1024, 'KB')
 

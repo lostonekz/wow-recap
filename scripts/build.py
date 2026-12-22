@@ -83,8 +83,9 @@ def better(x, tips):
     t = ''.join(f'<li><b>{H(a)}</b><span>{H(b)}</span></li>' for a, b in tips); n = sum(c[3] for c in top)
     total = x['end'] - x['start']; long = r['breaks'][0] if r['breaks'] else None
     pace = f"The group fought for {round(x['fight_secs'] / 60)} of the {x['minutes']} minutes, over {r['pulls']} pulls." + (f" The longest break was {long['secs'] // 60}:{long['secs'] % 60:02d}, at {long['at'][:5]}{' after ' + long['after'] if long['after'] else ''}." if long else '')
+    sub = '<p class="sub">Only spells the group interrupted at least once are counted, so each of these can be stopped.</p>' if top else ''  # no bars, nothing to explain
     right = (f'<h3>Casts we could have stopped</h3><div class="key"><span style="--c:#6fdc8c">Interrupted</span><span style="--c:#e5594f">Went off, {n} in all</span></div>{bars}' if top else '') + f'<h3 class="sp">Pace</h3><p>{H(pace)}</p>'
-    return f'<section class="band alt"><div class="wrap"><h2>Next time</h2><p class="sub">Only spells the group interrupted at least once are counted, so each of these can be stopped.</p><div class="g2"><ul class="tips">{t}</ul><div>{right}</div></div></div></section>'
+    return f'<section class="band alt"><div class="wrap"><h2>Next time</h2>{sub}<div class="g2"><ul class="tips">{t}</ul><div>{right}</div></div></div></section>'
 
 
 def build(folder):

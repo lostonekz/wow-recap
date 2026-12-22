@@ -111,6 +111,7 @@ for q in D: (q / 'story.json').write_text(json.dumps(S)); r = run('build.py', st
 pages = [(q / 'index.html').read_text(encoding='utf-8') for q in D]
 check('the second run is compared with the first, the first with nothing', 'Against last time' in pages[1] and 'Against last time' not in pages[0] and 'Run number 2' in pages[1])
 check('deaths and tips are on the page', 'How we died' in pages[0] and 'How we died' not in pages[1] and 'Do &lt;this&gt;' in pages[0] and 'wipe${' in pages[0])
+check('the note on which casts are counted shows only with the cast bars', all(('interrupted at least once' in g) == ('Casts we could have stopped' in g) for g in pages) and any('Next time' in g and 'Casts we could have stopped' not in g for g in pages))
 r = run('night.py', '2026-12-31'); check('the night joins both sides of midnight', r.returncode == 0 and 'AWARD MATERIAL' in r.stdout and 'Aba 6,100' in r.stdout); r.returncode and print(r.stderr)
 (OUT / '2026-12-31-night/night.json').write_text(json.dumps({'find': 'f', 'awards': {n: ['a', 'b'] for n in G}})); r = run('night.py', '2026-12-31'); check('the night page builds with no prices or pictures', r.returncode == 0 and 'FIX' not in r.stdout); r.returncode and print(r.stdout[-500:], r.stderr)
 prices = importlib.import_module('prices'); item = b'\x41' + b'a'  # {"9155": {"m": 7300, "h": {"2535": 7300}}} the way the game saves it
@@ -134,5 +135,9 @@ for i in range(40):
 r = run('dps.py', 'check', 'Aba', 'Arcane Elixir'); check('the checker measures +17 for +20 spell damage on Shadow Bolt and agrees', 'expected +17.1 agrees' in r.stdout); 'agrees' in r.stdout or print(r.stdout, r.stderr)
 try:
     import PIL; r = run('card.py', str(D[0])); check('the Discord picture works with no pictures to use', r.returncode == 0 and (D[0] / 'card.png').exists()); r.returncode and print(r.stderr)
+    from PIL import Image
+    for q, n in zip(D, ('Aba', 'Bob')): Image.new('RGBA', (40, 80), (200, 30, 30, 255)).save(q / 'p.png'); (q / 'images.json').write_text(json.dumps({'players': {n: {'full': 'p.png'}}}))
+    night = OUT / '2026-12-31-night'; run('night.py', '2026-12-31'); crew = json.loads((night / 'night-facts.json').read_text(encoding='utf-8'))['crew']; r = run('card.py', str(night))
+    check('the picture of a night shows players from each of its runs', r.returncode == 0 and (night / 'card.png').exists() and {c['name'] for c in crew} == {'Aba', 'Bob'} and len({c['pic'] for c in crew}) == 2); r.returncode and print(r.stderr)
 except ImportError: print('skip the picture: no Pillow here')
 print('\nall good' if not bad else f'\n{bad} failed'); print(T); sys.exit(bool(bad))

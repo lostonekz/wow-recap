@@ -130,7 +130,8 @@ def main(a, folders):
     if not s.get('find'): err.append('night.json has no "find"')
     for n in set(aw) - {p['name'] for p in ps}: err.append(f'award for {n}, who did not play')
     err += B.surnames(ps, page)
-    (out / 'index.html').write_text(page, encoding='utf-8'); (out / 'night-facts.json').write_text(json.dumps({'title': title, 'figs': figs, 'names': names}), encoding='utf-8')
+    (out / 'index.html').write_text(page, encoding='utf-8'); (out / 'night-facts.json').write_text(json.dumps({'title': title, 'figs': figs, 'names': names,
+        'crew': [{'name': p['name'], 'role': p['role'], 'color': p['color'], 'pic': str(full[p['full']][0] / full[p['full']][1])} for p in ps if p['full'] in full]}), encoding='utf-8')  # everyone who played, for the picture
     print(f'{title}: {len(page) // 1024} KB'); [print('FIX:', e) for e in err]
     print(json.dumps({'title': title, 'icon': 'campfire', 'files': [{'as': 'index.html', 'path': str((out / 'index.html').resolve())}]}))
     return 1 if err else 0

@@ -230,5 +230,37 @@
 "8050": [
 "Flame Shock",
 "#1 School Damage (Fire) Value: 25 (SP mod: 0.214) ## #2 Apply Aura: Periodic Damage Value: 7 every 3 seconds (SP mod: 0.1)"
+],
+"13549": [
+"Serpent Sting",
+"Apply Aura: Periodic Damage Value: 7 every 3 seconds"
+],
+"14281": [
+"Arcane Shot",
+"School Damage (Arcane) Value: 25"
+],
+"2053": [
+"Lesser Heal",
+"Heal Value: 163 (SP mod: 0.714)"
+],
+"20578": [
+"Cannibalize",
+"#1 Apply Aura: Mod Total Health Regen % Value: 7% every 2 seconds ## #2 Apply Aura: Mod Total Power Regen % (Mana) Value: 7% every 2 seconds"
+],
+"594": [
+"Shadow Word: Pain",
+"Apply Aura: Periodic Damage Value: 10 every 3 seconds (SP mod: 0.2)"
+],
+"6074": [
+"Renew",
+"Apply Aura: Periodic Heal Value: 15 every 3 seconds (SP mod: 0.2)"
+],
+"678": [
+"Holy Strike",
+"#1 Normalized Weapon Damage Value: 17 (SP mod: 0.429) ## #2 Weapon Damage - % Value: 29 ## #3 Script"
+],
+"8092": [
+"Mind Blast",
+"School Damage (Shadow) Value: 39 (SP mod: 0.429)"
 ]
 }
