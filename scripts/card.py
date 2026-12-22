@@ -37,6 +37,7 @@ def main(folder, source=None):
         import review as V; k, n = V.twin(x); title = x['dungeon'] + (f', run {k}' if n > 1 else ''); d = W.dt.datetime.fromtimestamp(x['start']); sub = f"{d:%A} {d.day} {d:%b}, {x['from']} to {x['to']}"
         figs = [[len({b['name'] for b in x['bosses'] if b['win']}), 'bosses'], [len(x['deaths']), 'deaths'], [f"{x['minutes']} min", 'inside'], [B.kk(tot('damage')), 'damage'], [tot('kicks'), 'casts stopped']]
         if wipes: figs[1] = [wipes, 'wipes']
+        if not figs[4][0]: figs[4] = [x['kills'], 'kills']  # nothing interrupted: the kill count says more than a zero
     pal = {'bg': '#101418', 'ink': '#eef1f2', 'acc': '#ffb454', **(load(src / 'story.json').get('palette') or {}), **s.get('palette', {})}; im = load(src / 'images.json')
     bg, ink, acc = (rgb(pal[k]) for k in ('bg', 'ink', 'acc')); w, h = 1600, 900
     out = Image.new('RGB', (w, h), bg)
